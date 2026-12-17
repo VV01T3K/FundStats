@@ -11,7 +11,7 @@ import { type Column, type Facet, FUND_CATEGORIES, MARKET_CAP_FLOORS, type Table
 import { Segmented } from "./Segmented.tsx"
 
 /** What a column's menu offers besides sorting; null: sorting only. */
-export const columnMenuKind = (config: TableConfig, column: Column) =>
+const columnMenuKind = (config: TableConfig, column: Column) =>
 	column.facet
 		? "facet"
 		: column.kind === "percent" && config.thresholds.length > 0

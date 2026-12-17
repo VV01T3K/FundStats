@@ -89,7 +89,7 @@ const ALL = "all"
 
 /** Applies the source's defaults to whatever the URL holds. */
 /** Every column the table can filter by its values. */
-export const facetColumns = (config: TableConfig) =>
+const facetColumns = (config: TableConfig) =>
 	config.columns.filter((column): column is Column & { facet: Facet } => column.facet !== undefined)
 
 const SEPARATOR: Record<FacetParam, string> = { category: ",", risk: ",", family: "|" }
