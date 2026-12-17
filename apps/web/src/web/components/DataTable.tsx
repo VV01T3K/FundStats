@@ -1,189 +1,142 @@
 import type { SnapshotRow } from "@fundstats/shared/api"
-import {
-	type ColumnDef,
-	createSortedRowModel,
-	rowSortingFeature,
-	type SortingState,
-	sortFn_alphanumeric,
-	tableFeatures,
-	useTable,
-} from "@tanstack/react-table"
-import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react"
-import { useMemo } from "react"
+import { Link } from "@tanstack/react-router"
+import { ArrowDown, ArrowUp, ChevronRight } from "lucide-react"
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table"
-import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip"
-import { cn } from "#/lib/utils"
 
-import { formatNumber, formatPercent, formatPrice, trendClass } from "../format.ts"
+import { risk, riskLabel } from "../filters.ts"
+import { formatCap, formatNumber, formatPercent, formatPrice, trendClass } from "../format.ts"
+import { labels as l } from "../labels.ts"
+import type { useResults } from "../results.ts"
 import { NAME_COLUMN, type ResolvedView } from "../search.ts"
+import { sourceParams } from "../sources.ts"
 import type { NumericColumn, TableConfig } from "../tables/types.ts"
+import { Tip } from "./Tip.tsx"
 
-const features = tableFeatures({
-	rowSortingFeature,
-	sortedRowModel: createSortedRowModel(),
-	sortFns: { alphanumeric: sortFn_alphanumeric },
-})
-
-type Column = ColumnDef<typeof features, SnapshotRow>
-
-const formatValue = (column: NumericColumn, value: number) =>
-	column.format === "percent"
-		? formatPercent(value)
-		: column.format === "price"
-			? formatPrice(value)
-			: formatNumber(value)
-
-const buildColumns = (config: TableConfig): Array<Column> => [
-	{
-		id: NAME_COLUMN,
-		header: "Name",
-		accessorFn: (row) => row.name,
-		sortFn: "alphanumeric",
-		cell: ({ row }) => {
-			const subtitle = config.subtitle?.(row.original)
-			return (
-				<div className="max-w-[14rem] min-w-0 sm:max-w-[22rem]">
-					<div className="truncate font-medium" title={row.original.name}>
-						{row.original.name}
-						{row.original.symbol && config.source !== "mbank" ? (
-							<span className="text-muted-foreground ml-2 text-xs">{row.original.symbol}</span>
-						) : null}
-					</div>
-					{subtitle ? <div className="text-muted-foreground text-xs">{subtitle}</div> : null}
-				</div>
-			)
-		},
-	},
-	...config.columns.map((column): Column => ({
-		id: column.id,
-		header: column.header,
-		accessorFn: (row) => column.value(row) ?? undefined,
-		// Rows without data for the column always go to the bottom.
-		sortUndefined: "last",
-		sortDescFirst: true,
-		meta: { numeric: true, description: column.description },
-		cell: ({ getValue }) => {
-			const value = (getValue() as number | undefined) ?? null
-			if (value === null) return <span className="text-muted-foreground">–</span>
-			return (
-				<span className={column.format === "price" ? undefined : trendClass(value)}>{formatValue(column, value)}</span>
-			)
-		},
-	})),
-]
-
-interface DataTableProps {
-	readonly config: TableConfig
-	readonly rows: ReadonlyArray<SnapshotRow>
-	readonly view: ResolvedView
-	readonly onSortChange: (sort: string, desc: boolean) => void
+const formats = { number: formatNumber, price: formatPrice, cap: formatCap, percent: formatPercent }
+function display(row: SnapshotRow, c: NumericColumn, value: number | null) {
+	if (c.format === "risk") {
+		const name = risk(row)
+		return name ? riskLabel(name) : "–"
+	}
+	if (value === null) return "–"
+	return formats[c.format](value) + (c.id === "rank" ? "%" : "")
 }
 
-/**
- * Generic snapshot table: client-side sorting on any column, green/red
- * changes, and rows above the threshold (on the selected period) highlighted.
- * Sorting lives in the URL; this component only reports changes.
- */
-export function DataTable({ config, rows, view, onSortChange }: DataTableProps) {
-	const columns = useMemo(() => buildColumns(config), [config])
-	const data = useMemo(() => [...rows], [rows])
-	const sorting = useMemo<SortingState>(() => [{ id: view.sort, desc: view.desc }], [view.sort, view.desc])
-	const periodColumn = config.columns.find((c) => c.id === view.period)
+interface Props {
+	config: TableConfig
+	view: ResolvedView
+	results: ReturnType<typeof useResults>
+	latest: string
+	onSortChange: (sort: string, desc: boolean) => void
+}
 
-	const table = useTable({
-		features,
-		columns,
-		data,
-		state: { sorting },
-		enableSortingRemoval: false,
-		enableMultiSort: false,
-		onSortingChange: (updater) => {
-			const next = typeof updater === "function" ? updater(sorting) : updater
-			const first = next[0]
-			if (first) onSortChange(first.id, first.desc)
-		},
-	})
-
+export function DataTable({ config, view, results, latest, onSortChange }: Props) {
+	const { numeric, sorted } = results
+	const headers = [{ id: NAME_COLUMN, header: config.categories ? l.fund : l.coin, description: undefined }, ...numeric]
 	return (
-		<Table>
+		<Table className={config.categories ? "fund-table" : "coin-table"}>
 			<TableHeader>
-				{table.getHeaderGroups().map((group) => (
-					<TableRow key={group.id}>
-						<TableHead className="w-10 text-right">#</TableHead>
-						{group.headers.map((header) => {
-							const meta = header.column.columnDef.meta as { numeric?: boolean; description?: string } | undefined
-							const sorted = header.column.getIsSorted()
-							const label = (
+				<TableRow>
+					{headers.map((c) => {
+						const sorted = c.id === view.transforms.sort.id
+						return (
+							<TableHead
+								data-field={c.id}
+								key={c.id}
+								aria-sort={sorted ? (view.transforms.sort.desc ? "descending" : "ascending") : "none"}
+							>
 								<button
 									type="button"
-									onClick={header.column.getToggleSortingHandler()}
-									className={cn(
-										"inline-flex items-center gap-1 hover:text-foreground",
-										sorted && "text-foreground",
-										header.column.id === view.period && "underline underline-offset-4",
-									)}
-									aria-label={`Sort by ${String(header.column.columnDef.header)}`}
+									aria-label={l.sort + " " + c.header}
+									onClick={() => onSortChange(c.id, sorted ? !view.transforms.sort.desc : c.id !== NAME_COLUMN)}
 								>
-									<table.FlexRender header={header} />
-									{sorted === "desc" ? (
-										<ArrowDown className="size-3.5" />
-									) : sorted === "asc" ? (
-										<ArrowUp className="size-3.5" />
+									{c.id === "cap" || c.id === "price" ? (
+										<>
+											<span className="wide-title">{c.header}</span>
+											<span className="narrow-title">{c.id === "cap" ? l.capShort : l.price}</span>
+										</>
 									) : (
-										<ArrowUpDown className="size-3.5 opacity-40" />
+										c.header
 									)}
+									{sorted && (view.transforms.sort.desc ? <ArrowDown /> : <ArrowUp />)}
 								</button>
-							)
-							return (
-								<TableHead
-									key={header.id}
-									className={meta?.numeric ? "text-right" : undefined}
-									aria-sort={sorted === "desc" ? "descending" : sorted === "asc" ? "ascending" : "none"}
-								>
-									{meta?.description ? (
-										<Tooltip>
-											<TooltipTrigger asChild>{label}</TooltipTrigger>
-											<TooltipContent>{meta.description}</TooltipContent>
-										</Tooltip>
-									) : (
-										label
-									)}
-								</TableHead>
-							)
-						})}
-					</TableRow>
-				))}
+								{c.description && <Tip title={c.header} text={c.description} />}
+							</TableHead>
+						)
+					})}
+					<TableHead aria-label={l.detail} />
+				</TableRow>
 			</TableHeader>
 			<TableBody>
-				{table.getRowModel().rows.map((row, index) => {
-					const periodValue = periodColumn?.value(row.original) ?? null
-					const highlighted = view.threshold > 0 && periodValue !== null && periodValue > view.threshold
+				{sorted.map((row) => {
+					const category = config.categories?.find((c) => c.value === row.category)?.label ?? row.category
+					const level = risk(row)
 					return (
-						<TableRow
-							key={row.id}
-							className={cn(highlighted && "bg-highlight hover:bg-highlight")}
-							data-highlighted={highlighted || undefined}
-						>
-							<TableCell className="text-muted-foreground text-right tabular-nums">{index + 1}</TableCell>
-							{row.getAllCells().map((cell) => (
-								<TableCell
-									key={cell.id}
-									className={cell.column.id === NAME_COLUMN ? undefined : "text-right tabular-nums"}
+						<TableRow key={row.instrumentId}>
+							<TableCell>
+								<Link
+									preload={false}
+									className="instrument"
+									to="/$kind/$source/$externalId"
+									params={{ ...sourceParams(config.source), externalId: row.externalId }}
+									search={true}
 								>
-									<table.FlexRender cell={cell} />
-								</TableCell>
-							))}
+									<strong>{row.name}</strong>
+									<small>
+										{config.categories
+											? [category, level && riskLabel(level) + " " + l.riskSuffix].filter(Boolean).join(" · ")
+											: row.symbol}
+									</small>
+									{config.categories && (!row.asOf || row.asOf < latest) && (
+										<small className="older">
+											{row.asOf ? l.older + " · " + row.asOf : l.missing + " · " + l.date}
+										</small>
+									)}
+								</Link>
+							</TableCell>
+							{numeric.map((c) => {
+								const value = c.value(row)
+								const highlight = results.highlight(c, row)
+								const scale =
+									typeof highlight === "number"
+										? { backgroundColor: `color-mix(in srgb,var(--primary) ${6 + highlight * 24}%,transparent)` }
+										: undefined
+								return (
+									<TableCell key={c.id} data-field={c.id} style={scale}>
+										<span
+											data-highlighted={highlight === true || undefined}
+											className={c.format === "percent" ? trendClass(value) : undefined}
+										>
+											{value === null && c.format !== "risk" ? (
+												<span className="missing">{l.missing}</span>
+											) : (
+												display(row, c, value)
+											)}
+										</span>
+									</TableCell>
+								)
+							})}
+							<TableCell>
+								<Link
+									preload={false}
+									tabIndex={-1}
+									aria-label={l.detail + " · " + row.name}
+									to="/$kind/$source/$externalId"
+									params={{ ...sourceParams(config.source), externalId: row.externalId }}
+									search={true}
+								>
+									<ChevronRight aria-hidden="true" />
+								</Link>
+							</TableCell>
 						</TableRow>
 					)
 				})}
-				{rows.length === 0 ? (
+				{!sorted.length && (
 					<TableRow>
-						<TableCell colSpan={columns.length + 1} className="text-muted-foreground py-10 text-center">
-							No rows match this filter.
-						</TableCell>
+						<TableCell colSpan={headers.length + 1}>{l.empty}</TableCell>
 					</TableRow>
-				) : null}
+				)}
 			</TableBody>
 		</Table>
 	)

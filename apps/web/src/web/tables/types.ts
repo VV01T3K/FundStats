@@ -1,6 +1,8 @@
 import type { SnapshotRow } from "@fundstats/shared/api"
 import type { SourceId } from "@fundstats/shared/sources"
 
+import { periodLabel } from "../labels.ts"
+
 export interface NumericColumn {
 	/** Stable id, also the URL value: ?sort=1m, ?period=7d. */
 	readonly id: string
@@ -9,7 +11,7 @@ export interface NumericColumn {
 	readonly description?: string
 	readonly value: (row: SnapshotRow) => number | null
 	/** percent: "+1.23 %", coloured green/red. number: plain, coloured. price: plain. */
-	readonly format: "percent" | "number" | "price"
+	readonly format: "percent" | "number" | "price" | "cap" | "risk"
 }
 
 export interface TableConfig {
@@ -19,14 +21,7 @@ export interface TableConfig {
 	readonly defaultSort: string
 	/** Category filter (funds). `all` is always offered first. */
 	readonly categories?: ReadonlyArray<{ readonly value: string; readonly label: string }>
-	readonly defaultCategory?: string
-	/** Columns selectable as "period": it drives the default sort and the threshold highlight. */
-	readonly periods?: ReadonlyArray<string>
-	readonly defaultPeriod?: string
-	readonly thresholds?: ReadonlyArray<number>
-	readonly defaultThreshold?: number
-	/** Second line under the name, e.g. the fund's valuation date. */
-	readonly subtitle?: (row: SnapshotRow) => string | null
+	readonly defaultThreshold: number
 }
 
 /** Reads a stored metric; missing means no data. */
@@ -35,7 +30,7 @@ const metric =
 	(row: SnapshotRow): number | null =>
 		row.metrics[name] ?? null
 
-export const percent = (id: string, metricName: string, header = `${id} %`): NumericColumn => ({
+export const percent = (id: string, metricName: string, header = periodLabel(id)): NumericColumn => ({
 	id,
 	header,
 	value: metric(metricName),

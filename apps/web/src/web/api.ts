@@ -44,3 +44,15 @@ export const latestQuery = (source: SourceId) =>
 		// The collector updates crypto every 6 hours by default; keep an open tab reasonably fresh.
 		refetchInterval: 5 * 60_000,
 	})
+
+export const historyQuery = (source: SourceId, externalId: string) =>
+	queryOptions({
+		queryKey: ["history", source, externalId],
+		queryFn: () =>
+			callApi((api) =>
+				api.sources
+					.history({ params: { source, externalId }, query: { limit: 5000 } })
+					.pipe(Effect.catchTags({ InstrumentNotFound: () => Effect.succeed(null) })),
+			),
+		refetchInterval: 5 * 60_000,
+	})

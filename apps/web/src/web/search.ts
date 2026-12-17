@@ -1,66 +1,112 @@
+import type { SourceId } from "@fundstats/shared/sources"
+
+import { labels } from "./labels.ts"
 import type { TableConfig } from "./tables/types.ts"
 
-/**
- * URL search params of a table view. Validation is lenient: unknown or
- * invalid values are dropped and the view falls back to the source defaults,
- * so a hand-edited link still opens the table.
- */
+export type Rule = { kind: keyof typeof labels.rules; value: number }
+type Rules = Record<string, Rule>
 export interface TableSearch {
-	/** Setting a param to undefined removes it from the URL. */
-	readonly sort?: string | undefined
-	readonly dir?: "asc" | "desc" | undefined
-	readonly category?: string | undefined
-	readonly period?: string | undefined
-	readonly threshold?: number | undefined
+	q?: string | undefined
+	risk?: string | undefined
+	floor?: number | undefined
+	sort?: string | undefined
+	dir?: "asc" | "desc" | undefined
+	category?: string | undefined
+	period?: string | undefined
+	threshold?: number | undefined
+	columns?: string | undefined
+	rules?: Rules | undefined
+	rank?: string | undefined
+	only?: boolean | undefined
+	chart?: boolean | undefined
 }
 
-const text = (value: unknown) =>
-	typeof value === "string" && value.length > 0 && value.length < 64 ? value : undefined
+const text = (v: unknown) => (typeof v === "string" && v.length > 0 && v.length <= 128 ? v : undefined)
 
-export const validateTableSearch = (raw: Record<string, unknown>): TableSearch => {
-	const threshold = typeof raw.threshold === "number" ? raw.threshold : Number(text(raw.threshold))
-	const out: { -readonly [K in keyof TableSearch]: TableSearch[K] } = {}
-	const sort = text(raw.sort)
-	if (sort) out.sort = sort
+function parseRules(raw: unknown) {
+	const rules: Rules = {}
+	if (raw && typeof raw === "object") {
+		for (const [key, r] of Object.entries(raw)) {
+			if (!/^[a-z0-9]{1,16}$/.test(key) || key === "constructor" || !r || typeof r !== "object") continue
+			const { kind, value } = r
+			if (typeof kind !== "string" || !Object.hasOwn(labels.rules, kind) || !Number.isFinite(value)) continue
+			if ((kind === "top" || kind === "bottom") && (!Number.isSafeInteger(value) || value < 1)) continue
+			rules[key] = { kind: kind as Rule["kind"], value }
+		}
+	}
+	return rules
+}
+
+export function validateTableSearch(raw: Record<string, unknown>): TableSearch {
+	const out: TableSearch = {}
+	for (const key of ["q", "risk", "sort", "category", "period", "columns", "rank"] as const) {
+		const v = text(raw[key])
+		if (v) out[key] = v
+	}
+	if (typeof raw.q === "number") out.q = String(raw.q)
 	if (raw.dir === "asc" || raw.dir === "desc") out.dir = raw.dir
-	const category = text(raw.category)
-	if (category) out.category = category
-	const period = text(raw.period)
-	if (period) out.period = period
-	if (Number.isFinite(threshold) && threshold >= 0 && threshold <= 10_000) out.threshold = threshold
+	if (raw.only === true) out.only = true
+	if (raw.chart === true) out.chart = true
+	for (const key of ["threshold", "floor"] as const) {
+		const v = typeof raw[key] === "number" ? raw[key] : Number(text(raw[key]))
+		if (Number.isFinite(v) && (key === "floor" ? v > 0 : v >= 0 && v <= 10000)) out[key] = v
+	}
+	const rules = parseRules(raw.rules)
+	if (Object.keys(rules).length) out.rules = rules
 	return out
 }
 
 export const NAME_COLUMN = "name"
-
 export interface ResolvedView {
-	readonly sort: string
-	readonly desc: boolean
-	readonly category: string | null
-	readonly period: string | null
-	/** Rows whose period change is above this are highlighted; 0 = off. */
-	readonly threshold: number
+	source: SourceId
+	period: string
+	transforms: {
+		filter: Pick<TableSearch, "q" | "risk" | "floor"> & { category: string | null }
+		rank: string | null
+		rules: Rules
+		only: boolean
+		sort: { id: string; desc: boolean }
+	}
+	output: { columns: string[]; chart: boolean }
 }
 
-/** Applies the source's defaults to whatever the URL holds. */
-export const resolveView = (config: TableConfig, search: TableSearch): ResolvedView => {
-	const columnIds = new Set([NAME_COLUMN, ...config.columns.map((c) => c.id)])
+export function resolveView(config: TableConfig, search: TableSearch): ResolvedView {
+	const valid = (id: string) => config.columns.some((c) => c.id === id)
+	const isPeriod = (id: string | undefined) => config.columns.some((c) => c.id === id && c.format === "percent")
 	const period =
-		config.periods && search.period && config.periods.includes(search.period)
+		search.period && isPeriod(search.period)
 			? search.period
-			: (config.defaultPeriod ?? null)
-	const sort = search.sort && columnIds.has(search.sort) ? search.sort : (period ?? config.defaultSort)
-	const categories = config.categories?.map((c) => c.value) ?? []
+			: search.sort && isPeriod(search.sort)
+				? search.sort
+				: config.defaultSort
 	const category = config.categories
-		? search.category === "all" || (search.category && categories.includes(search.category))
-			? search.category
-			: (config.defaultCategory ?? "all")
+		? (config.categories.find((c) => c.value === search.category)?.value ?? "all")
 		: null
+	const defaults = config.categories ? ["1y"] : ["price", "cap"]
+	const extra =
+		search.columns?.split(",") ?? (search.sort && valid(search.sort) ? [...defaults, search.sort] : defaults)
+	const columns = [...new Set([period, ...extra.filter(valid)])]
+	const rank = search.rank === "period" || (search.rank && columns.includes(search.rank)) ? search.rank : null
+	const sort =
+		search.sort && (search.sort === NAME_COLUMN || columns.includes(search.sort) || (search.sort === "rank" && rank))
+			? search.sort
+			: period
+	const rules: Rules = { period: { kind: "move", value: search.threshold ?? config.defaultThreshold } }
+	for (const [id, rule] of Object.entries(search.rules ?? {})) {
+		if (id === "period" || (columns.includes(id) && id !== period)) rules[id] = rule
+	}
 	return {
-		sort,
-		desc: search.dir ? search.dir === "desc" : sort !== NAME_COLUMN,
-		category,
+		source: config.source,
 		period,
-		threshold: config.thresholds ? (search.threshold ?? config.defaultThreshold ?? 0) : 0,
+		transforms: {
+			filter: config.categories
+				? { category, q: search.q, risk: search.risk }
+				: { category, q: search.q, floor: search.floor },
+			rank,
+			rules,
+			only: search.only ?? false,
+			sort: { id: sort, desc: search.dir ? search.dir === "desc" : sort !== NAME_COLUMN },
+		},
+		output: { columns, chart: search.chart ?? false },
 	}
 }

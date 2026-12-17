@@ -7,6 +7,8 @@ import type { ReactNode } from "react"
 
 import { TooltipProvider } from "#/components/ui/tooltip"
 import { SourceNav } from "#/web/components/SourceNav.tsx"
+import { labels as l } from "#/web/labels.ts"
+import { restorePrefs } from "#/web/prefs.ts"
 
 import appCss from "../styles.css?url"
 
@@ -26,9 +28,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 	shellComponent: RootDocument,
 	notFoundComponent: () => (
 		<div className="py-16 text-center">
-			<p className="text-lg font-medium">Page not found</p>
+			<p className="text-lg font-medium">{l.notFound}</p>
 			<Link to="/" className="mt-2 inline-block text-sm underline underline-offset-4">
-				Back to the tables
+				{l.home}
 			</Link>
 		</div>
 	),
@@ -36,29 +38,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootDocument({ children }: { children: ReactNode }) {
 	return (
-		// Dark theme by default.
-		<html lang="en" className="dark">
+		<html lang="en" suppressHydrationWarning>
 			<head>
+				<script>{restorePrefs}</script>
 				<HeadContent />
 			</head>
 			<body>
 				<TooltipProvider>
-					<div className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col gap-6 px-4 py-6">
-						<header id="top" className="flex flex-wrap items-center justify-between gap-4">
-							<Link to="/" className="text-xl font-semibold tracking-tight">
-								FundStats
-							</Link>
-							<SourceNav />
-						</header>
-						<main className="flex-1">{children}</main>
-						<footer className="text-muted-foreground text-xs">
-							Data is collected periodically from public provider APIs and served from the FundStats database. Not
-							investment advice.{" "}
-							<a href="/api/docs" className="underline underline-offset-4">
-								API
-							</a>
-						</footer>
-					</div>
+					<SourceNav />
+					<main>{children}</main>
+					<footer>
+						{l.notice} <a href="/api/docs">{l.API}</a>
+					</footer>
 				</TooltipProvider>
 				{import.meta.env.DEV ? (
 					<TanStackDevtools

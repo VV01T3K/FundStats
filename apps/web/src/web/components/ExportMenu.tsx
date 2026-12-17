@@ -1,0 +1,53 @@
+import { Download, Link2, FileSpreadsheet } from "lucide-react"
+import { useState } from "react"
+
+import { labels as l } from "../labels.ts"
+
+export function ExportMenu({ getCsv, source }: { getCsv: () => string; source: string }) {
+	const [status, setStatus] = useState("")
+	async function copy() {
+		try {
+			await navigator.clipboard.writeText(window.location.href)
+			setStatus(l.copied)
+		} catch {
+			setStatus(l.copy)
+		}
+	}
+	function download() {
+		const url = URL.createObjectURL(new Blob(["\uFEFF", getCsv()], { type: "text/csv;charset=utf-8" }))
+		const anchor = document.createElement("a")
+		anchor.href = url
+		anchor.download = source + ".csv"
+		anchor.click()
+		URL.revokeObjectURL(url)
+	}
+	return (
+		<details
+			className="export"
+			onToggle={() => setStatus("")}
+			onKeyDown={(e) => {
+				if (e.key === "Escape") e.currentTarget.open = false
+			}}
+			onBlur={(e) => {
+				if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false
+			}}
+		>
+			<summary className="control" aria-label={l.export}>
+				<Download />
+				<span>{l.export}</span>
+			</summary>
+			<div>
+				<button type="button" onClick={copy}>
+					<Link2 />
+					{l.share}
+				</button>
+				<button type="button" onClick={download}>
+					<FileSpreadsheet />
+					{l.csv}
+				</button>
+				{status && <p role="status">{status}</p>}
+				{status === l.copy && <input readOnly value={window.location.href} onFocus={(e) => e.target.select()} />}
+			</div>
+		</details>
+	)
+}

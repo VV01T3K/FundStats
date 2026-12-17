@@ -1,9 +1,14 @@
 import { assert, describe, it } from "@effect/vitest"
-import type { CollectionRun } from "@fundstats/shared/api"
+import type { CollectionRun, SnapshotRow } from "@fundstats/shared/api"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 
 import { isStale } from "#/server/api/handlers.ts"
+import { distribution, evaluate, summary, newestValuation } from "#/web/analysis.ts"
+import { csv } from "#/web/csv.ts"
+import { filterRows } from "#/web/filters.ts"
+import { formatPercent, isHighlighted } from "#/web/format.ts"
+import { chartSeries, toPoints, coveredRanges, pickRange, rangeWindow, clip } from "#/web/history.ts"
 import { resolveView, validateTableSearch } from "#/web/search.ts"
 import { TABLES } from "#/web/tables/index.ts"
 
@@ -43,19 +48,168 @@ describe("staleness", () => {
 describe("table view search params", () => {
 	it("falls back to the source defaults for missing or invalid values", () => {
 		const view = resolveView(TABLES.mbank, validateTableSearch({ sort: "nope", category: "x", threshold: "abc" }))
-		assert.deepStrictEqual(view, { sort: "1m", desc: true, category: "akcyjny", period: null, threshold: 0 })
+		assert.strictEqual(view.period, "1m")
+		assert.strictEqual(view.transforms.filter.category, "all")
+		assert.deepStrictEqual(view.output.columns, ["1m", "1y"])
+		assert.strictEqual(view.transforms.rules.period?.value, 5)
 	})
 
 	it("crypto: the period drives the default sort; threshold is kept", () => {
 		const view = resolveView(TABLES.coingecko, validateTableSearch({ period: "7d", threshold: "20" }))
-		assert.strictEqual(view.sort, "7d")
+		assert.strictEqual(view.transforms.sort.id, "7d")
 		assert.strictEqual(view.period, "7d")
-		assert.strictEqual(view.threshold, 20)
+		assert.strictEqual(view.transforms.rules.period?.value, 20)
 	})
 
 	it("funds: ?sort=mom&category=dłużny", () => {
 		const view = resolveView(TABLES.mbank, validateTableSearch({ sort: "mom", category: "dłużny" }))
-		assert.strictEqual(view.sort, "mom")
-		assert.strictEqual(view.category, "dłużny")
+		assert.strictEqual(view.transforms.sort.id, "mom")
+		assert.strictEqual(view.transforms.filter.category, "dłużny")
 	})
+})
+
+describe("source filters", () => {
+	const fund: SnapshotRow = {
+		instrumentId: 1,
+		externalId: "1",
+		name: "Spółki",
+		symbol: null,
+		category: "akcyjny",
+		currency: "PLN",
+		capturedAt: "2026-11-16T12:00:00Z",
+		asOf: "2026-11-16",
+		value: 100,
+		metrics: {},
+		metadata: { riskName: "wysokie", umbrella: "Test FIO" },
+	}
+
+	it("keeps ranks stable across ties and excludes missing returns", () => {
+		const column = TABLES.mbank.columns.find((c) => c.id === "1m")!
+		const rows = [-2, 1, 1, 4].map((change_1m) => ({ ...fund, metrics: { change_1m } }))
+		const stats = distribution([...rows, fund], column)
+		assert.deepStrictEqual(stats.values, [-2, 1, 1, 4])
+		assert.strictEqual(stats.ranks.get(1), 0.25)
+		assert.isTrue(evaluate(1, { kind: "top", value: 2 }, stats, "percent"))
+		assert.isFalse(evaluate(1, { kind: "above", value: 1 }, stats, "percent"))
+		assert.isTrue(evaluate(-2, { kind: "bottom", value: 1 }, stats, "percent"))
+		assert.strictEqual(evaluate(-2, { kind: "scale", value: 0 }, stats, "percent"), 0)
+		assert.isFalse(evaluate(null, { kind: "bottom", value: 1 }, stats, "percent"))
+		assert.deepStrictEqual(summary(stats.values), { median: 1, gained: 0.75 })
+		assert.deepStrictEqual(summary([-3, 2]), { median: -0.5, gained: 0.5 })
+		assert.isNull(summary([]))
+		assert.strictEqual(newestValuation([{ ...fund, asOf: null }, fund, { ...fund, asOf: "2026-01-01" }]), fund.asOf)
+	})
+
+	it("restores shared analysis options and drops unavailable columns and unsafe rules", () => {
+		const view = resolveView(
+			TABLES.coingecko,
+			validateTableSearch({
+				period: "7d",
+				columns: "price,7d,mom,price",
+				chart: true,
+				only: true,
+				rank: "price",
+				rules: {
+					price: { kind: "scale", value: 0 },
+					mom: { kind: "above", value: 5 },
+					period: { kind: "top", value: -1 },
+				},
+			}),
+		)
+		assert.deepStrictEqual(view.output.columns, ["7d", "price"])
+		assert.deepStrictEqual(view.transforms.rules, {
+			price: { kind: "scale", value: 0 },
+			period: { kind: "move", value: 50 },
+		})
+		assert.isTrue(view.transforms.only && view.output.chart)
+		assert.strictEqual(view.transforms.rank, "price")
+	})
+
+	it("exports selected measurements in row order and quotes spreadsheet text", () => {
+		const column = TABLES.mbank.columns.find((c) => c.id === "1m")!
+		const text = csv(TABLES.mbank, [column], [{ ...fund, name: '=X,"Y"', metrics: { change_1m: -2.3 } }, fund])
+		const lines = text.split("\r\n")
+		assert.include(lines[0]!, "1 month (%)")
+		assert.notInclude(lines[0]!, "1 year")
+		assert.include(lines[1]!, `"'=X,""Y"""`)
+		assert.isTrue(lines[1]!.endsWith(",-2.3"))
+		assert.include(lines[2]!, "Spółki")
+	})
+	it("combines category and risk with Polish names and fund families", () => {
+		assert.deepStrictEqual(filterRows([fund], "akcyjny", { q: "SPOLKI", risk: "wysokie" }), [fund])
+		assert.deepStrictEqual(filterRows([fund], "all", { q: "fio" }), [fund])
+		assert.deepStrictEqual(filterRows([fund], "dłużny", { q: "fio" }), [])
+		assert.deepStrictEqual(filterRows([fund], "all", { risk: "niskie" }), [])
+	})
+
+	it("includes the cap floor, but excludes unknown caps and lower values", () => {
+		const coin = { ...fund, category: null, symbol: "BTC", metadata: { marketCap: 1e9 } }
+		const search = validateTableSearch({ q: "btc", floor: "1000000000" })
+		assert.deepStrictEqual(
+			filterRows([coin, { ...coin, metadata: {} }, { ...coin, metadata: { marketCap: 1 } }], null, search),
+			[coin],
+		)
+		assert.isUndefined(validateTableSearch({ floor: -1 }).floor)
+	})
+})
+
+describe("price history", () => {
+	const capturedAt = "2026-11-16T12:00:00Z"
+	it("places funds by valuation date and keeps the newest price for a date", () => {
+		const points = toPoints("fund", [
+			{ capturedAt, asOf: "2026-11-14", value: 104 },
+			{ capturedAt, asOf: "2026-11-15", value: 105 },
+			{ capturedAt, asOf: "2026-11-14", value: 103 },
+			{ capturedAt, asOf: "2026-11-13", value: null },
+		])
+		assert.deepStrictEqual(
+			points.map((p) => p.v),
+			[104, 105],
+		)
+		assert.deepStrictEqual(
+			coveredRanges(points).map((range) => range.id),
+			["max"],
+		)
+	})
+
+	it("offers ranges with enough observations and clips from the latest quote", () => {
+		const points = toPoints("crypto", [
+			{ capturedAt, asOf: null, value: 13 },
+			{ capturedAt: "2026-11-16T06:00:00Z", asOf: null, value: 12 },
+			{ capturedAt: "2026-10-10T00:00:00Z", asOf: null, value: 11 },
+		])
+		assert.strictEqual(pickRange(points, "1y"), "max")
+		assert.strictEqual(pickRange(points, "1m"), "1m")
+		assert.deepStrictEqual(
+			clip(points, rangeWindow("1m", points)).map((p) => p.v),
+			[12, 13],
+		)
+	})
+})
+
+describe("move highlights", () => {
+	it("compares the printed change in both directions and supports off", () => {
+		assert.isTrue(isHighlighted(4.999, 5))
+		assert.isTrue(isHighlighted(-5, 5))
+		assert.isFalse(isHighlighted(-4.99, 5))
+		assert.isFalse(isHighlighted(10, 0))
+		assert.strictEqual(formatPercent(-0.002), "0.00%")
+		assert.strictEqual(formatPercent(4.999), "+5.00%")
+	})
+})
+
+it("leaves gaps in stale prices and centers flat histories", () => {
+	const { plotted } = chartSeries("crypto", [
+		{ t: 0, v: 1 },
+		{ t: 86400000, v: 1 },
+		{ t: 864000000, v: 1 },
+	])
+	assert.deepStrictEqual(
+		plotted.map((p) => [p.x, p.y, p.breakBefore]),
+		[
+			[0, 50, true],
+			[10, 50, false],
+			[100, 50, true],
+		],
+	)
 })

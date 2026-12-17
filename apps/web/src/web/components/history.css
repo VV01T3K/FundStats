@@ -1,0 +1,124 @@
+.history {
+	margin-block: 2rem;
+}
+.history figcaption,
+.ranges,
+.dates,
+.plot-area,
+.scale {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+}
+.history figcaption,
+.ranges {
+	flex-wrap: wrap;
+}
+.ranges {
+	gap: 0.25rem;
+}
+.ranges button {
+	padding: 0.6rem 0.75rem;
+	font-size: 0.875rem;
+	border-radius: var(--radius);
+}
+.ranges button:hover {
+	background: var(--muted);
+}
+.ranges button[aria-pressed="true"] {
+	background: var(--primary);
+	color: var(--primary-foreground);
+}
+.history output {
+	display: block;
+	font-weight: 600;
+	margin: 1.25rem 0 0.5rem;
+}
+.plot-area {
+	height: 16rem;
+	margin: 0 0.5rem 3.75rem 0;
+}
+.plot,
+.scale {
+	height: 100%;
+	position: relative;
+}
+.scale,
+.dates {
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+.scale {
+	flex-direction: column;
+	align-items: end;
+	padding-block: 0.125rem;
+}
+.scale span:only-child {
+	margin: auto;
+}
+.plot {
+	flex: 1;
+	cursor: crosshair;
+	touch-action: pan-y;
+}
+.plot svg {
+	height: 100%;
+	width: 100%;
+	overflow: visible;
+}
+.plot path {
+	vector-effect: non-scaling-stroke;
+	fill: none;
+	stroke: var(--border);
+}
+.plot .series {
+	stroke: var(--primary);
+	stroke-width: 2.5;
+	stroke-linejoin: round;
+	stroke-linecap: round;
+}
+.plot .cursor-line {
+	stroke: var(--muted-foreground);
+	stroke-dasharray: 4 4;
+}
+.dot {
+	position: absolute;
+	background: var(--primary);
+	width: 6px;
+	height: 6px;
+	transform: translate(-50%, -50%);
+	border-radius: 50%;
+}
+.dot.current {
+	width: 12px;
+	height: 12px;
+	outline: 2px solid var(--background);
+}
+.plot input {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	opacity: 0;
+	pointer-events: none;
+}
+.plot:focus-within {
+	outline: 2px solid var(--primary);
+	outline-offset: 3px;
+}
+.dates {
+	margin-top: 0.5rem;
+}
+@media (max-width: 540px) {
+	.plot-area {
+		height: 12rem;
+	}
+	.dates,
+	.scale {
+		font-size: 0.7rem;
+	}
+	.dates {
+		gap: 0.25rem;
+		flex-wrap: wrap;
+	}
+}
