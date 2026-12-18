@@ -155,7 +155,8 @@ class SourcesApi extends HttpApiGroup.make("sources")
 			"Instruments listed now in any source whose name or ticker contains every word of `q`; exact tickers first.",
 		),
 		HttpApiEndpoint.get("events", "/events", {
-			success: HttpApiSchema.StreamSse({ data: DataChanged, keepAlive: "25 seconds" }),
+			// Bun closes idle responses after ten seconds, even mid-stream.
+			success: HttpApiSchema.StreamSse({ data: DataChanged, keepAlive: "5 seconds" }),
 		}).annotate(
 			OpenApi.Description,
 			"Server-sent events: one `message` each time the collector stores a run, naming its source.",

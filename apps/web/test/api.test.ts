@@ -13,7 +13,9 @@ import {
 	TestStorage,
 	writer,
 } from "@fundstats/db/test/support"
+import { FundStatsApi } from "@fundstats/shared/api"
 import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { HttpRouter, HttpServer } from "effect/http"
 import * as Layer from "effect/Layer"
@@ -153,6 +155,13 @@ layer(ApiTest)("HTTP API", (it) => {
 		}),
 	)
 
+	it.effect("sends a heartbeat before Bun closes an idle event stream", () =>
+		Effect.sync(() => {
+			const [schema] = FundStatsApi.groups.sources.endpoints.events.success
+			assert(schema && "keepAlive" in schema && Duration.isDuration(schema.keepAlive))
+			assert.isBelow(Duration.toMillis(schema.keepAlive), 10_000)
+		}),
+	)
 	it.effect("streams an event naming the source each time a run is stored", () =>
 		Effect.gen(function* () {
 			yield* reset
