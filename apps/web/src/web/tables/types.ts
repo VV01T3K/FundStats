@@ -16,6 +16,8 @@ export interface NumericColumn {
 
 export interface TableConfig {
 	readonly source: SourceId
+	readonly info: readonly TextColumn[]
+	readonly stops: readonly number[]
 	readonly columns: ReadonlyArray<NumericColumn>
 	/** Column sorted by default (descending). Crypto tables sort by the selected period by default. */
 	readonly defaultSort: string
@@ -36,3 +38,16 @@ export const percent = (id: string, metricName: string, header = periodLabel(id)
 	value: metric(metricName),
 	format: "percent",
 })
+
+interface TextColumn {
+	id: string
+	header: string
+	format: "text"
+	description?: string
+	value: (row: SnapshotRow) => string | null
+}
+export type Field = NumericColumn | TextColumn
+
+export function fields(config: TableConfig): readonly Field[] {
+	return [...config.columns, ...config.info]
+}

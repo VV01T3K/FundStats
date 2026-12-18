@@ -2,12 +2,21 @@ import { Download, Link2, FileSpreadsheet } from "lucide-react"
 import { useState } from "react"
 
 import { labels as l } from "../labels.ts"
+import type { ResolvedView } from "../search.ts"
 
-export function ExportMenu({ getCsv, source }: { getCsv: () => string; source: string }) {
+export function ExportMenu({ getCsv, view }: { getCsv: () => string; view: ResolvedView }) {
+	const { source, output } = view
+	function shareLink() {
+		const url = new URL(window.location.href)
+		url.searchParams.set("mode", view.pro ? "pro" : "simple")
+		url.searchParams.set("columns", output.columns.join(","))
+		for (const key of ["spark", "compact", "wide"] as const) url.searchParams.set(key, String(output[key]))
+		return url.href
+	}
 	const [status, setStatus] = useState("")
 	async function copy() {
 		try {
-			await navigator.clipboard.writeText(window.location.href)
+			await navigator.clipboard.writeText(shareLink())
 			setStatus(l.copied)
 		} catch {
 			setStatus(l.copy)
@@ -46,7 +55,7 @@ export function ExportMenu({ getCsv, source }: { getCsv: () => string; source: s
 					{l.csv}
 				</button>
 				{status && <p role="status">{status}</p>}
-				{status === l.copy && <input readOnly value={window.location.href} onFocus={(e) => e.target.select()} />}
+				{status === l.copy && <input readOnly value={shareLink()} onFocus={(e) => e.target.select()} />}
 			</div>
 		</details>
 	)

@@ -1,7 +1,7 @@
 import type { SnapshotRow } from "@fundstats/shared/api"
 
 import { labels } from "./labels.ts"
-import type { TableSearch } from "./search.ts"
+import { selected, type Selection, type TableSearch } from "./search.ts"
 
 export function family(row: SnapshotRow) {
 	return typeof row.metadata.umbrella === "string" ? row.metadata.umbrella : null
@@ -19,15 +19,20 @@ const normalize = (text: string) => text.toLowerCase().normalize("NFD").replace(
 
 export function filterRows(
 	rows: ReadonlyArray<SnapshotRow>,
-	category: string | null,
-	search: Pick<TableSearch, "q" | "floor" | "risk">,
+	category: Selection | null,
+	search: Pick<TableSearch, "q" | "floor" | "risk" | "family">,
 ) {
-	const needle = normalize(search.q?.trim() ?? "")
+	const terms = normalize(search.q?.trim() ?? "").split(/\s+/)
+	const categories = selected(category),
+		risks = selected(search.risk),
+		families = selected(search.family)
 	return rows.filter((row) => {
-		if (category && category !== "all" && row.category !== category) return false
-		if (category && search.risk && risk(row) !== search.risk) return false
+		if (categories.length && !categories.includes(row.category ?? "")) return false
+		if (risks.length && !risks.includes(risk(row) ?? "")) return false
+		if (families.length && !families.includes(family(row) ?? "")) return false
 		if (!category && search.floor && (marketCap(row) ?? 0) < search.floor) return false
-		return !needle || normalize([row.name, row.symbol, family(row)].join(" ")).includes(needle)
+		const haystack = normalize([row.name, row.symbol, family(row)].join(" "))
+		return terms.every((term) => haystack.includes(term))
 	})
 }
 

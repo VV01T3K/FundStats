@@ -2,50 +2,29 @@ import { X } from "lucide-react"
 import { useState } from "react"
 
 import { labels as l } from "../labels.ts"
-import type { ResolvedView, Rule, TableSearch } from "../search.ts"
-import type { TableConfig } from "../tables/types.ts"
+import type { Rule } from "../search.ts"
+import { Columns } from "./Columns.tsx"
+import { type Controls, Choice, FacetList, FacetPicker, MarketFloor, ThresholdSlider } from "./Controls.tsx"
 import { Tip } from "./Tip.tsx"
 
-interface Props {
-	config: TableConfig
-	view: ResolvedView
-	update: (search: TableSearch) => void
-	close: () => void
-	reset: () => void
-}
-
-export function Settings({ config, view, update, close, reset }: Props) {
+export function Settings({
+	close,
+	reset,
+	changePeriod,
+	...props
+}: Controls & { close: () => void; reset: () => void; changePeriod: (id: string) => void }) {
+	const { config, view, update } = props
 	const [chosen, setChosen] = useState("period")
 	const target = chosen !== view.period && view.output.columns.includes(chosen) ? chosen : "period"
 	const column = config.columns.find((c) => c.id === (target === "period" ? view.period : target))!
 	const rule = view.transforms.rules[target] ?? { kind: "off", value: 0 }
 	const setRule = (next: Rule) => update({ rules: { ...view.transforms.rules, [target]: next } })
 	const count = rule.kind === "top" || rule.kind === "bottom"
-	const options = (
-		<>
-			<option value="period">{l.active}</option>
-			{config.columns
-				.filter((c) => c.id !== view.period && view.output.columns.includes(c.id))
-				.map((c) => (
-					<option key={c.id} value={c.id}>
-						{c.header}
-					</option>
-				))}
-		</>
-	)
-	function toggle(id: string) {
-		const next = view.output.columns.includes(id)
-			? view.output.columns.filter((k) => k !== id)
-			: [...view.output.columns, id]
-		const rules = { ...view.transforms.rules }
-		delete rules[id]
-		update({
-			columns: next.join(","),
-			rules,
-			rank: view.transforms.rank === id ? undefined : (view.transforms.rank ?? undefined),
-			...(id === view.transforms.sort.id ? { sort: view.period, dir: "desc" } : {}),
-		})
-	}
+	const percentage = column.format === "percent" || column.id === "mom"
+	const options = [
+		{ id: "period", header: l.active },
+		...config.columns.filter((c) => c.id !== view.period && view.output.columns.includes(c.id)),
+	]
 	return (
 		<aside id="settings" aria-label={l.settings}>
 			<div className="between">
@@ -56,55 +35,60 @@ export function Settings({ config, view, update, close, reset }: Props) {
 			</div>
 			<fieldset>
 				<legend>{l.highlight}</legend>
-				<label>
+				<div className="choice-row">
+					{l.highlightReads}
+					<Choice
+						label={l.highlightReads}
+						items={config.columns.filter((c) => c.format === "percent")}
+						value={view.period}
+						change={changePeriod}
+					/>
+				</div>
+				<div className="choice-row">
 					{l.target}
-					<select value={target} onChange={(e) => setChosen(e.target.value)}>
-						{options}
-					</select>
-				</label>
-				<label>
+					<Choice label={l.target} value={target} change={setChosen} items={options} />
+				</div>
+				<div className="choice-row">
 					{l.rule}
-					<select
+					<Choice
+						label={l.rule}
 						value={rule.kind}
-						onChange={(e) => {
-							const kind = e.target.value as Rule["kind"]
+						items={Object.entries(l.rules)
+							.filter(([id]) => id !== "move" || percentage)
+							.map(([id, header]) => ({ id, header }))}
+						change={(id) => {
+							const kind = id as Rule["kind"]
 							setRule({
 								kind,
-								value: kind === "top" || kind === "bottom" ? 5 : kind === "move" ? config.defaultThreshold : 0,
+								value:
+									kind === "top" || kind === "bottom" ? 5 : percentage && kind !== "off" ? config.defaultThreshold : 0,
 							})
 						}}
-					>
-						{Object.entries(l.rules)
-							.filter(([id]) => id !== "move" || column.format === "percent")
-							.map(([id, name]) => (
-								<option key={id} value={id}>
-									{name}
-								</option>
-							))}
-					</select>
-				</label>
+					/>
+				</div>
 				{rule.kind === "scale" ? (
 					<small>{l.help.scale}</small>
-				) : (
-					rule.kind !== "off" && (
-						<label>
-							{count ? l.count : l.value + (column.format === "percent" ? " (%)" : "")}
-							<input
-								type="number"
-								step={count ? 1 : "any"}
-								min={count ? 1 : rule.kind === "move" ? 0 : undefined}
-								key={target + rule.kind}
-								defaultValue={rule.value}
-								onChange={(e) => {
-									if (e.target.validity.valid && Number.isFinite(e.target.valueAsNumber))
-										setRule({ ...rule, value: e.target.valueAsNumber })
-								}}
-								onBlur={(e) => {
-									e.target.value = String(rule.value)
-								}}
-							/>
-						</label>
-					)
+				) : percentage && !count ? (
+					<ThresholdSlider {...props} target={target} />
+				) : null}
+				{(count || (!percentage && rule.kind === "above")) && (
+					<label>
+						{count ? l.count : l.value}
+						<input
+							type="number"
+							step={count ? 1 : "any"}
+							min={count ? 1 : undefined}
+							key={target + rule.kind}
+							defaultValue={rule.value}
+							onChange={(e) => {
+								if (e.target.validity.valid && Number.isFinite(e.target.valueAsNumber))
+									setRule({ ...rule, value: e.target.valueAsNumber })
+							}}
+							onBlur={(e) => {
+								e.target.value = String(rule.value)
+							}}
+						/>
+					</label>
 				)}
 				<div className="check">
 					<label>
@@ -118,35 +102,31 @@ export function Settings({ config, view, update, close, reset }: Props) {
 				</div>
 			</fieldset>
 			<fieldset>
-				<legend>{l.columns}</legend>
-				{config.columns.map((c) => (
-					<div key={c.id} className="check">
-						<label>
-							<input
-								type="checkbox"
-								checked={view.output.columns.includes(c.id)}
-								disabled={c.id === view.period}
-								onChange={() => toggle(c.id)}
-							/>
-							{c.header}
-						</label>
-						{c.description && <Tip title={c.header} text={c.description} />}
-					</div>
-				))}
+				<legend>{l.filters}</legend>
+				{config.categories ? (
+					<>
+						<div className="check">
+							{l.risk}
+							<Tip title={l.risk} text={l.help.risk} />
+						</div>
+						<FacetList {...props} facet="risk" />
+						<FacetPicker {...props} facet="family" />
+					</>
+				) : (
+					<MarketFloor {...props} />
+				)}
 			</fieldset>
 			<fieldset>
 				<div className="check">
 					{l.rank}
 					<Tip title={l.rank} text={l.help.rank} />
 				</div>
-				<select
-					aria-label={l.rank}
+				<Choice
+					label={l.rank}
 					value={view.transforms.rank ?? ""}
-					onChange={(e) => update({ rank: e.target.value || undefined })}
-				>
-					<option value="">{l.off}</option>
-					{options}
-				</select>
+					items={[{ id: "", header: l.off }, ...options]}
+					change={(rank) => update({ rank: rank || undefined })}
+				/>
 				<div className="check">
 					<label>
 						<input
@@ -157,6 +137,9 @@ export function Settings({ config, view, update, close, reset }: Props) {
 						{l.chart}
 					</label>
 				</div>
+			</fieldset>
+			<fieldset>
+				<Columns {...props} />
 			</fieldset>
 			<div className="between">
 				<button type="button" className="link" onClick={reset}>

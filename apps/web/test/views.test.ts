@@ -4,13 +4,14 @@ import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 
 import { isStale } from "#/server/api/handlers.ts"
-import { distribution, evaluate, summary, newestValuation } from "#/web/analysis.ts"
+import { distribution, evaluate, summary, valuationCutoff } from "#/web/analysis.ts"
 import { csv } from "#/web/csv.ts"
 import { filterRows } from "#/web/filters.ts"
 import { formatPercent, isHighlighted } from "#/web/format.ts"
 import { chartSeries, toPoints, coveredRanges, pickRange, rangeWindow, clip } from "#/web/history.ts"
 import { resolveView, validateTableSearch } from "#/web/search.ts"
 import { TABLES } from "#/web/tables/index.ts"
+import { fields } from "#/web/tables/types.ts"
 
 const run = (status: CollectionRun["status"], startedAt: DateTime.Utc): CollectionRun => ({
 	id: 1,
@@ -54,6 +55,42 @@ describe("table view search params", () => {
 		assert.strictEqual(view.transforms.rules.period?.value, 5)
 	})
 
+	it("starts small and opens all provider fields and trends in Pro", () => {
+		for (const config of Object.values(TABLES)) {
+			const simple = resolveView(config, {})
+			const pro = resolveView(config, validateTableSearch({ mode: "pro" }))
+			assert.isFalse(simple.pro || simple.output.spark)
+			assert.isTrue(pro.output.compact && pro.output.wide && pro.output.spark)
+			assert.sameMembers(
+				pro.output.columns,
+				fields(config).map((c) => c.id),
+			)
+			assert.isBelow(simple.output.columns.length, pro.output.columns.length)
+			assert.include(config.stops, config.defaultThreshold)
+		}
+	})
+	it("round-trips Pro display choices and market rank rules", () => {
+		const view = resolveView(
+			TABLES.coingecko,
+			validateTableSearch({
+				mode: "pro",
+				spark: false,
+				compact: false,
+				wide: false,
+				columns: "24h,marketRank",
+				period: "24h",
+				rules: { marketRank: { kind: "bottom", value: 5 } },
+			}),
+		)
+		assert.deepStrictEqual(view.output, {
+			columns: ["24h", "marketRank"],
+			chart: false,
+			spark: false,
+			compact: false,
+			wide: false,
+		})
+		assert.deepStrictEqual(view.transforms.rules.marketRank, { kind: "bottom", value: 5 })
+	})
 	it("crypto: the period drives the default sort; threshold is kept", () => {
 		const view = resolveView(TABLES.coingecko, validateTableSearch({ period: "7d", threshold: "20" }))
 		assert.strictEqual(view.transforms.sort.id, "7d")
@@ -97,7 +134,7 @@ describe("source filters", () => {
 		assert.deepStrictEqual(summary(stats.values), { median: 1, gained: 0.75 })
 		assert.deepStrictEqual(summary([-3, 2]), { median: -0.5, gained: 0.5 })
 		assert.isNull(summary([]))
-		assert.strictEqual(newestValuation([{ ...fund, asOf: null }, fund, { ...fund, asOf: "2026-01-01" }]), fund.asOf)
+		assert.strictEqual(valuationCutoff([{ ...fund, asOf: null }, fund]), "2026-11-11")
 	})
 
 	it("restores shared analysis options and drops unavailable columns and unsafe rules", () => {
@@ -135,6 +172,13 @@ describe("source filters", () => {
 		assert.isTrue(lines[1]!.endsWith(",-2.3"))
 		assert.include(lines[2]!, "Spółki")
 	})
+	it("does not mark timely peers as old just because one fund is newer", () => {
+		const rows = ["2026-12-15", "2026-12-15", "2026-12-18", "2026-12-10", "2026-12-09"].map((asOf) => ({
+			...fund,
+			asOf,
+		}))
+		assert.strictEqual(valuationCutoff(rows), "2026-12-10")
+	})
 	it("combines category and risk with Polish names and fund families", () => {
 		assert.deepStrictEqual(filterRows([fund], "akcyjny", { q: "SPOLKI", risk: "wysokie" }), [fund])
 		assert.deepStrictEqual(filterRows([fund], "all", { q: "fio" }), [fund])
@@ -142,6 +186,21 @@ describe("source filters", () => {
 		assert.deepStrictEqual(filterRows([fund], "all", { risk: "niskie" }), [])
 	})
 
+	it("unions values within a facet and intersects the facets", () => {
+		const search = validateTableSearch({
+			category: ["akcyjny", "mieszany"],
+			risk: ["wysokie", "niskie"],
+			family: ["Test FIO", "Other"],
+			q: "fio spolki",
+		})
+		const view = resolveView(TABLES.mbank, search)
+		const rows = [
+			fund,
+			{ ...fund, category: "dłużny" },
+			{ ...fund, metadata: { ...fund.metadata, umbrella: "Third FIO" } },
+		]
+		assert.deepStrictEqual(filterRows(rows, view.transforms.filter.category, view.transforms.filter), [fund])
+	})
 	it("includes the cap floor, but excludes unknown caps and lower values", () => {
 		const coin = { ...fund, category: null, symbol: "BTC", metadata: { marketCap: 1e9 } }
 		const search = validateTableSearch({ q: "btc", floor: "1000000000" })

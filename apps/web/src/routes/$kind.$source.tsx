@@ -2,6 +2,7 @@ import { isSourceId, KIND_SEGMENT, SOURCES, type SourceId } from "@fundstats/sha
 import { createFileRoute, notFound, Outlet } from "@tanstack/react-router"
 
 import { latestQuery } from "#/web/api.ts"
+import { useDataEvents } from "#/web/events.ts"
 import { validateTableSearch } from "#/web/search.ts"
 
 /** One table view per source: /funds/mbank, /crypto/coingecko, ... */
@@ -19,5 +20,9 @@ export const Route = createFileRoute("/$kind/$source")({
 		await context.queryClient.ensureQueryData(latestQuery(params.source))
 	},
 	head: ({ params }) => ({ meta: [{ title: `${SOURCES[params.source].name} · FundStats` }] }),
-	component: Outlet,
+	component: SourceLayout,
 })
+function SourceLayout() {
+	useDataEvents()
+	return <Outlet />
+}

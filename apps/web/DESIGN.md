@@ -1,6 +1,6 @@
 # FundStats Studio
 
-Use one workspace for browsing and analysis. A reader starts with a short table. Customize opens an inspector alongside it, keeping the results in sight. A phone puts sources across the top and settings above the table. The chart and each added column answer a specific question. No row selection is needed.
+Use one workspace for browsing and analysis. Simple opens with a short table. Pro opens the same data with every column, compact rows, history sparklines and a sort and filter menu on each column. Both modes use labelled slider stops and category chips. Customize opens an inspector alongside it, keeping the results in sight. A phone puts sources across the top and settings above the table. The chart and each added column answer a specific question. No row selection is needed.
 
 ## Structure
 
@@ -18,8 +18,8 @@ Use 8px control corners, 12px panel corners and a single border per surface. Giv
 
 ## Navigation and discovery
 
-The default navigation uses top tabs, familiar from the original application. On wider screens visitors can choose a sidebar. A first-party preferences cookie remembers the layout, theme and dismissal of a single Customize hint. The hint disappears when Customize opens. Phones always use top tabs.
+The default navigation uses top tabs, familiar from the original application. On wider screens visitors can choose a sidebar. A first-party preferences cookie remembers the mode, layout, theme and dismissal of a single Customize hint. The hint disappears when Customize opens. Phones always use top tabs. Remember density, width and sparklines per mode, and column choices per source and mode. Shared links specify their own display settings.
 
 ## Data semantics
 
-Rank and highlight rules use the group left after search and source filters. Highlight-only mode shows the union of matching cells without recalculating the ranks. The median, share of gains and histogram use the visible group’s known returns. Missing values do not count as zero. Compare valuation dates against the latest date within the full fund snapshot.
+Rank and highlight rules use the group left after search and source filters. Highlight-only mode shows the union of matching cells without recalculating the ranks. The median, share of gains and histogram use the visible group’s known returns. Missing values do not count as zero. Mark a valuation only when it falls more than three weekdays behind the most common date across the entire source. Use the earlier date in a tie. Missing dates have a separate label.

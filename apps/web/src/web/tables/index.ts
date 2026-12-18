@@ -1,7 +1,7 @@
 import { momentum } from "@fundstats/shared/metrics"
 import type { SourceId } from "@fundstats/shared/sources"
 
-import { marketCap } from "../filters.ts"
+import { family, marketCap } from "../filters.ts"
 import { labels } from "../labels.ts"
 import { percent, type TableConfig } from "./types.ts"
 
@@ -16,10 +16,24 @@ const cap = {
 	format: "cap",
 } satisfies TableConfig["columns"][number]
 
+const coinInfo: TableConfig["info"] = [{ id: "ticker", header: labels.symbol, format: "text", value: (r) => r.symbol }]
+const marketRank = {
+	id: "marketRank",
+	header: labels.marketRank,
+	format: "number",
+	value: (r) => r.metrics.rank ?? null,
+} satisfies TableConfig["columns"][number]
+const stops = [0, 5, 10, 20, 30, 40, 50]
 /** Column configuration per source. A new source only needs an entry here. */
 export const TABLES = {
 	mbank: {
 		source: "mbank",
+		stops,
+		info: [
+			{ id: "category", header: labels.category, format: "text", value: (r) => r.category },
+			{ id: "family", header: labels.family, format: "text", value: family },
+			{ id: "asOf", header: labels.date, format: "text", value: (r) => r.asOf },
+		],
 		columns: [
 			{
 				id: "risk",
@@ -28,6 +42,7 @@ export const TABLES = {
 				value: (row) => (typeof row.metadata.riskScale === "number" ? row.metadata.riskScale : null),
 				format: "risk",
 			},
+			percent("1d", "change_1d"),
 			percent("1m", "change_1m"),
 			percent("3m", "change_3m"),
 			percent("6m", "change_6m"),
@@ -40,6 +55,8 @@ export const TABLES = {
 				format: "number",
 			},
 			percent("3y", "change_3y"),
+			percent("5y", "change_5y"),
+			percent("max", "change_max", labels.sinceLaunch),
 			price(labels.unit),
 		],
 		defaultSort: "1m",
@@ -48,9 +65,12 @@ export const TABLES = {
 	},
 	coingecko: {
 		source: "coingecko",
+		info: coinInfo,
+		stops: [0, 10, 20, 30, 40, 50],
 		columns: [
 			price(labels.price + " (PLN)"),
 			cap,
+			marketRank,
 			percent("24h", "change_24h"),
 			percent("7d", "change_7d"),
 			percent("30d", "change_30d"),
@@ -62,9 +82,12 @@ export const TABLES = {
 	},
 	coinpaprika: {
 		source: "coinpaprika",
+		info: coinInfo,
+		stops,
 		columns: [
 			price(labels.price + " (PLN)"),
 			cap,
+			marketRank,
 			percent("1h", "change_1h"),
 			percent("24h", "change_24h"),
 			percent("7d", "change_7d"),
@@ -74,16 +97,21 @@ export const TABLES = {
 	},
 	coinmarketcap: {
 		source: "coinmarketcap",
+		info: coinInfo,
+		stops: [0, 10, 20, 30, 40, 50],
 		columns: [
 			price(labels.price + " (USD)"),
 			cap,
+			marketRank,
+			percent("1h", "change_1h"),
+			percent("24h", "change_24h"),
 			percent("7d", "change_7d"),
 			percent("30d", "change_30d"),
 			percent("60d", "change_60d"),
 			percent("90d", "change_90d"),
 		],
 		defaultSort: "30d",
-		defaultThreshold: 10,
+		defaultThreshold: 40,
 	},
 } as const satisfies Record<SourceId, TableConfig>
 

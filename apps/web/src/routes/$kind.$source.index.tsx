@@ -1,20 +1,21 @@
 import { SOURCES } from "@fundstats/shared/sources"
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import { Search, SlidersHorizontal, X } from "lucide-react"
-import { useState, useMemo } from "react"
+import { SlidersHorizontal, X } from "lucide-react"
+import { useState } from "react"
 
-import { distribution, newestValuation, summary } from "#/web/analysis.ts"
+import { distribution, valuationCutoff, summary } from "#/web/analysis.ts"
 import { latestQuery } from "#/web/api.ts"
 import { DataTable } from "#/web/components/DataTable.tsx"
 import { Distribution } from "#/web/components/Distribution.tsx"
 import { ExportMenu } from "#/web/components/ExportMenu.tsx"
 import { Settings } from "#/web/components/Settings.tsx"
 import { SourceStatusBar } from "#/web/components/SourceStatusBar.tsx"
+import { Toolbar } from "#/web/components/Toolbar.tsx"
 import { csv } from "#/web/csv.ts"
-import { risk, riskLabel } from "#/web/filters.ts"
-import { formatCap, formatPercent } from "#/web/format.ts"
+import { formatPercent } from "#/web/format.ts"
 import { labels as l } from "#/web/labels.ts"
+import { useDisplay } from "#/web/mode.ts"
 import { setPref } from "#/web/prefs.ts"
 import { useResults } from "#/web/results.ts"
 import { resolveView, type TableSearch } from "#/web/search.ts"
@@ -29,7 +30,8 @@ function SourceTablePage() {
 	const search = Route.useSearch()
 	const navigate = Route.useNavigate()
 	const config = getTable(source)
-	const view = resolveView(config, search)
+	const { defaults, remember } = useDisplay(source)
+	const view = resolveView(config, { ...defaults, ...search })
 	const [open, setOpen] = useState(false)
 	const results = useResults(config, view, data.rows)
 	const period = results.numeric[0]!
@@ -42,12 +44,12 @@ function SourceTablePage() {
 			period: id,
 			sort: id,
 			dir: "desc",
-			columns: [id, ...view.output.columns.slice(1).filter((k) => k !== id)].join(","),
+			columns: [id, ...view.output.columns.slice(view.pro ? 0 : 1).filter((k) => k !== id)].join(","),
 			rules,
 			rank: view.transforms.rank === id ? "period" : (view.transforms.rank ?? undefined),
 		})
 	}
-	const risks = useMemo(() => Array.from(new Set(data.rows.map(risk).filter((v) => v !== null))), [data.rows])
+
 	const update = (patch: Partial<TableSearch>) =>
 		navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true, resetScroll: false })
 	const sortBy = (sort: string, desc: boolean) =>
@@ -56,16 +58,14 @@ function SourceTablePage() {
 			dir: desc ? "desc" : "asc",
 			period: view.period,
 		})
-	const filtered =
-		view.transforms.only ||
-		search.q ||
-		(view.transforms.filter.category && view.transforms.filter.category !== "all") ||
-		search.risk ||
-		search.floor
-	const placeholder = config.categories ? l.fundSearch : l.coinSearch
-
+	const controls = { config, view, update, remember, rows: data.rows }
 	return (
-		<section className={open ? "studio expanded" : "studio"}>
+		<section
+			className={open ? "studio expanded" : "studio"}
+			data-pro={view.pro}
+			data-wide={view.output.wide}
+			data-compact={view.output.compact}
+		>
 			<div className="heading">
 				<div>
 					<h1>
@@ -74,7 +74,7 @@ function SourceTablePage() {
 					<SourceStatusBar status={data.source} rows={data.rows} />
 				</div>
 				<div className="actions">
-					<ExportMenu source={source} getCsv={() => csv(config, results.numeric, results.sorted)} />
+					<ExportMenu view={view} getCsv={() => csv(config, results.numeric, results.sorted)} />
 					<button
 						type="button"
 						aria-expanded={open}
@@ -100,122 +100,38 @@ function SourceTablePage() {
 				{open && (
 					<Settings
 						key={source}
-						config={config}
-						view={view}
-						update={update}
+						{...controls}
+						changePeriod={changePeriod}
 						close={() => setOpen(false)}
 						reset={() => {
 							setOpen(false)
-							navigate({ search: {}, replace: true })
+							remember({ columns: undefined, spark: undefined, compact: undefined, wide: undefined })
+							navigate({ search: { mode: defaults.mode }, replace: true })
 						}}
 					/>
 				)}
 				<div className="sheet">
-					<div className="filters">
-						<label className="search">
-							<Search aria-hidden="true" />
-							<input
-								key={source}
-								type="search"
-								maxLength={63}
-								placeholder={placeholder}
-								aria-label={placeholder}
-								value={search.q ?? ""}
-								onChange={(event) => update({ q: event.target.value || undefined })}
-							/>
-						</label>
-						{config.categories ? (
-							<>
-								<select
-									aria-label={l.category}
-									value={view.transforms.filter.category ?? "all"}
-									onChange={(event) =>
-										update({ category: event.target.value === "all" ? undefined : event.target.value })
-									}
-								>
-									<option value="all">{l.category}</option>
-									{config.categories.map((c) => (
-										<option key={c.value} value={c.value}>
-											{c.label}
-										</option>
-									))}
-								</select>
-								<select
-									aria-label={l.risk}
-									value={search.risk ?? ""}
-									onChange={(event) => update({ risk: event.target.value || undefined })}
-								>
-									<option value="">{l.risk}</option>
-									{risks.map((name) => (
-										<option key={name} value={name}>
-											{riskLabel(name)}
-										</option>
-									))}
-								</select>
-							</>
-						) : (
-							<select
-								aria-label={`${l.marketFloor} (${info.currency})`}
-								value={search.floor ?? 0}
-								onChange={(event) => update({ floor: Number(event.target.value) || undefined })}
-							>
-								<option value={0}>{l.cap}</option>
-								{[...new Set([1e8, 1e9, 1e10, 1e11, ...(search.floor ? [search.floor] : [])])].map((value) => (
-									<option key={value} value={value}>
-										≥ {formatCap(value)} {info.currency}
-									</option>
-								))}
-							</select>
-						)}
-						<select aria-label={l.period} value={view.period} onChange={(event) => changePeriod(event.target.value)}>
-							{config.columns
-								.filter((c) => c.format === "percent")
-								.map((c) => (
-									<option key={c.id} value={c.id}>
-										{c.header}
-									</option>
-								))}
-						</select>
-					</div>
-					{filtered ? (
-						<div className="results">
-							<span role="status">
-								{results.sorted.length} {l.of} {data.rows.length} {l.results}
-							</span>
-							<button
-								type="button"
-								onClick={() =>
-									update({ category: undefined, risk: undefined, q: undefined, floor: undefined, only: undefined })
-								}
-							>
-								{l.clear}
-							</button>
-						</div>
-					) : null}
-					{totals && (
-						<div className="summary">
-							<span>{period.header}</span>
-							<span>
-								{l.median} <strong>{formatPercent(totals.median)}</strong>
-							</span>
-							<span>
-								<strong>{Math.round(totals.gained * 100)}%</strong> {l.gained}
-							</span>
-							{values.length !== results.sorted.length && (
+					<div className="toolbar">
+						<Toolbar {...controls} changePeriod={changePeriod} total={results.sorted.length} />
+						{totals && (
+							<div className="summary">
+								<span>{period.header}</span>
 								<span>
-									{l.missing} {results.sorted.length - values.length}
+									{l.median} <strong>{formatPercent(totals.median)}</strong>
 								</span>
-							)}
-						</div>
-					)}
+								<span>
+									<strong>{Math.round(totals.gained * 100)}%</strong> {l.gained}
+								</span>
+								{values.length !== results.sorted.length && (
+									<span>
+										{l.missing} {results.sorted.length - values.length}
+									</span>
+								)}
+							</div>
+						)}
+					</div>
 					{view.output.chart && <Distribution values={values} period={period.header} />}
-					<DataTable
-						latest={newestValuation(data.rows)}
-						config={config}
-						results={results}
-						view={view}
-						onSortChange={sortBy}
-					/>
+					<DataTable cutoff={valuationCutoff(data.rows)} {...controls} results={results} onSortChange={sortBy} />
 					<a href="#top" className="back-top">
 						{l.top}
 					</a>

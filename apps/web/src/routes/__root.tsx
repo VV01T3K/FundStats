@@ -3,16 +3,19 @@ import type { QueryClient } from "@tanstack/react-query"
 import { ReactQueryDevtoolsPanel } from "@tanstack/react-query-devtools"
 import { createRootRouteWithContext, HeadContent, Link, Scripts } from "@tanstack/react-router"
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools"
-import type { ReactNode } from "react"
+import { type ReactNode, useState } from "react"
 
 import { TooltipProvider } from "#/components/ui/tooltip"
 import { SourceNav } from "#/web/components/SourceNav.tsx"
 import { labels as l } from "#/web/labels.ts"
+import { ModeContext, loadMode } from "#/web/mode.ts"
 import { restorePrefs } from "#/web/prefs.ts"
 
 import appCss from "../styles.css?url"
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+	loader: async () => ({ preferences: await loadMode() }),
+	staleTime: Infinity,
 	head: () => ({
 		meta: [
 			{ charSet: "utf-8" },
@@ -37,6 +40,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 })
 
 function RootDocument({ children }: { children: ReactNode }) {
+	const preference = useState(Route.useLoaderData().preferences)
 	return (
 		<html lang="en" suppressHydrationWarning>
 			<head>
@@ -45,8 +49,10 @@ function RootDocument({ children }: { children: ReactNode }) {
 			</head>
 			<body>
 				<TooltipProvider>
-					<SourceNav />
-					<main>{children}</main>
+					<ModeContext value={preference}>
+						<SourceNav />
+						<main>{children}</main>
+					</ModeContext>
 					<footer>
 						{l.notice} <a href="/api/docs">{l.API}</a>
 					</footer>
