@@ -17,7 +17,10 @@ import * as Layer from "effect/Layer"
 import { ApiHandlers } from "./api/handlers.ts"
 
 /** Config, the read-only database pool and the store. */
-const ServicesLayer = Store.layer.pipe(Layer.provideMerge(Database.layerReadOnly), Layer.provideMerge(DbConfig.layer))
+const ServicesLayer = Store.layerWithEvents.pipe(
+	Layer.provideMerge(Database.layerReadOnly),
+	Layer.provideMerge(DbConfig.layer),
+)
 
 /** The HTTP API routes, including /api/openapi.json and /api/docs. */
 export const ApiRoutesLayer = Layer.mergeAll(
