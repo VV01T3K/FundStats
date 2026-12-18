@@ -6,7 +6,7 @@ import { formatCap } from "../format.ts"
 import { labels as l } from "../labels.ts"
 import { canHighlight, isCount, isFilter, isRank, type Step } from "../search.ts"
 import { histogram, type shortlist } from "../shortlist.ts"
-import type { NumericColumn } from "../tables/types.ts"
+import { isSigned, type NumericColumn } from "../tables/types.ts"
 import { type Controls, Popup } from "./Controls.tsx"
 import { Tip } from "./Tip.tsx"
 
@@ -16,7 +16,7 @@ type Kind = Step["kind"]
 const names = { ...l.rules, min: l.min, max: l.max, first: l.first, last: l.last }
 const group = (kind: Kind) => (isFilter(kind) ? l.filterStep : isRank(kind) ? l.rankStep : l.highlightStep)
 const effect = (kind: Kind) => (isFilter(kind) ? l.passed : isRank(kind) ? l.kept : l.marked)
-const percentage = (c: NumericColumn) => c.format === "percent" || c.id === "mom"
+const unit = (stage: Stage) => (stage.column.format === "percent" && !isCount(stage.step.kind) ? "%" : "")
 function stopsFor(column: NumericColumn, kind: Kind, stops: readonly number[]) {
 	if (isCount(kind)) return [1, 5, 7, 10, 20, 50, 100]
 	if (column.format === "cap") return [0, 1e8, 1e9, 1e10, 1e11, 1e12]
@@ -27,7 +27,7 @@ function stopsFor(column: NumericColumn, kind: Kind, stops: readonly number[]) {
 }
 
 function pretty(n: number, stage: Stage) {
-	return !isCount(stage.step.kind) && !percentage(stage.column) && Math.abs(n) >= 1000 ? formatCap(n) : String(n)
+	return !isCount(stage.step.kind) && !isSigned(stage.column) && Math.abs(n) >= 1000 ? formatCap(n) : String(n)
 }
 
 export function Slider({
@@ -70,7 +70,7 @@ export function Slider({
 					min={0}
 					max={points.length - 1}
 					aria-label={simple ? l.moves : names[step.kind] + " · " + column.header}
-					aria-valuetext={label(value) + (percentage(column) && !isCount(step.kind) && value ? "%" : "")}
+					aria-valuetext={label(value) + (step.kind === "move" && !value ? "" : unit(stage))}
 					value={index}
 					style={{ backgroundSize: (index / (points.length - 1)) * 100 + "% 4px, 100% 4px" }}
 					onChange={(e) => change(points[e.target.valueAsNumber]!)}
@@ -91,7 +91,7 @@ function StepValue({ stage, change }: { stage: Stage; change: (n: number) => voi
 	const [open, setOpen] = useState(false)
 	const { step, column } = stage
 	const count = isCount(step.kind)
-	const suffix = percentage(column) && !count ? "%" : ""
+	const suffix = unit(stage)
 	return (
 		<Popover.Root open={open} onOpenChange={setOpen}>
 			<Popover.Trigger aria-label={l.threshold + " · " + column.header}>
@@ -135,7 +135,7 @@ function Actions({ column, choose }: { column: NumericColumn; choose: (kind: Kin
 	const groups: Kind[][] = [
 		["min", "max"],
 		["first", "last"],
-		["above", ...(percentage(column) ? ["move" as const] : []), "top", "bottom", "scale"],
+		["above", ...(isSigned(column) ? ["move" as const] : []), "top", "bottom", "scale"],
 	]
 	return (
 		<>
@@ -299,11 +299,11 @@ export function Shortlist({ config, view, stages, update }: Controls & { stages:
 													onClick={() => {
 														const next = c.id === "period" ? current : config.columns.find((k) => k.id === c.id)!
 														if (
-															(percentage(next) === percentage(column) && column.format === next.format) ||
+															(isSigned(next) === isSigned(column) && column.format === next.format) ||
 															isCount(step.kind)
 														)
 															change(i, { ...step, column: c.id })
-														else choose(i, step.kind === "move" && !percentage(next) ? "above" : step.kind, c.id)
+														else choose(i, step.kind === "move" && !isSigned(next) ? "above" : step.kind, c.id)
 													}}
 												>
 													{c.header}

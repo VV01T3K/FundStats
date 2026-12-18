@@ -1,7 +1,7 @@
 import type { SourceId } from "@fundstats/shared/sources"
 
 import { labels } from "./labels.ts"
-import { fields, type TableConfig } from "./tables/types.ts"
+import { fields, isSigned, type TableConfig } from "./tables/types.ts"
 
 export type Rule = { kind: keyof typeof labels.rules; value: number }
 export type Step = { column: string; kind: Rule["kind"] | "min" | "max" | "first" | "last"; value: number }
@@ -135,7 +135,7 @@ export function resolveView(config: TableConfig, search: TableSearch): ResolvedV
 	const steps = pro
 		? (search.steps ?? defaults).filter((step) => {
 				const column = config.columns.find((c) => c.id === target(step, period))
-				return column && (step.kind !== "move" || column.format === "percent" || column.id === "mom")
+				return column && (step.kind !== "move" || isSigned(column))
 			})
 		: [simple]
 	const cutoff = steps.findLast((step) => isRank(step.kind))

@@ -29,7 +29,7 @@ export function evaluate(
 		case "move":
 			return isHighlighted(value, rule.value)
 		case "above":
-			return (format === "percent" ? roundedChange(value) : value) > rule.value
+			return (format === "percent" || format === "number" ? roundedChange(value) : value) > rule.value
 		case "top":
 			return value >= values[Math.max(0, values.length - rule.value)]!
 		case "bottom":

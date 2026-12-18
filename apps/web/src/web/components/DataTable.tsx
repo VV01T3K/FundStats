@@ -6,16 +6,15 @@ import { Fragment, useEffect, useRef } from "react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table"
 
 import { risk, riskLabel } from "../filters.ts"
-import { formatCap, formatNumber, formatPercent, formatPrice, trendClass } from "../format.ts"
+import { metricFormat, trendClass } from "../format.ts"
 import { labels as l } from "../labels.ts"
 import type { useResults } from "../results.ts"
 import { canHighlight, target, NAME_COLUMN } from "../search.ts"
 import { sourceParams } from "../sources.ts"
-import type { NumericColumn, Field } from "../tables/types.ts"
+import { isSigned, type NumericColumn, type Field } from "../tables/types.ts"
 import type { Controls } from "./Controls.tsx"
 import { Tip } from "./Tip.tsx"
 
-const formats = { number: formatNumber, price: formatPrice, cap: formatCap, percent: formatPercent }
 function display(row: SnapshotRow, c: NumericColumn, value: number | null) {
 	if (c.format === "risk") {
 		const name = risk(row)
@@ -23,8 +22,7 @@ function display(row: SnapshotRow, c: NumericColumn, value: number | null) {
 	}
 	if (value === null) return "–"
 	if (c.id === "marketRank") return String(value)
-	if (c.id === "mom") return formatPercent(value)
-	return formats[c.format](value) + (c.id === "rank" ? "%" : "")
+	return metricFormat[c.format](value) + (c.id === "rank" ? "%" : "")
 }
 
 function useRowNavigation(enabled: boolean) {
@@ -182,7 +180,7 @@ export function DataTable({ results, cutoff, onSortChange, ...props }: Props) {
 										<TableCell key={c.id} data-field={c.id} style={scale}>
 											<span
 												data-highlighted={highlight === true || undefined}
-												className={c.format === "percent" || c.id === "mom" ? trendClass(value) : undefined}
+												className={isSigned(c) ? trendClass(value) : undefined}
 											>
 												{value === null && c.format !== "risk" ? (
 													<span className="missing">{l.missing}</span>

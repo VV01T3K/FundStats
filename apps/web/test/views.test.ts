@@ -7,7 +7,7 @@ import { isStale } from "#/server/api/handlers.ts"
 import { distribution, evaluate, summary, valuationCutoff } from "#/web/analysis.ts"
 import { csv } from "#/web/csv.ts"
 import { filterRows } from "#/web/filters.ts"
-import { formatPercent, isHighlighted } from "#/web/format.ts"
+import { formatPercent, isHighlighted, metricFormat } from "#/web/format.ts"
 import { chartSeries, toPoints, coveredRanges, pickRange, rangeWindow, clip } from "#/web/history.ts"
 import { resolveView, validateTableSearch } from "#/web/search.ts"
 import { shortlist, histogram } from "#/web/shortlist.ts"
@@ -225,6 +225,18 @@ describe("source filters", () => {
 				stage.count,
 			)
 		}
+	})
+	it("shows momentum as a unitless score alongside percentage returns and exports it as a number", () => {
+		const row = { ...fund, metrics: { change_1m: 8.42, change_3m: 15.92, change_6m: 33, change_1y: 42.11 } }
+		const score = TABLES.mbank.columns.find((c) => c.id === "mom")!
+		const month = TABLES.mbank.columns.find((c) => c.id === "1m")!
+		assert(score.format === "number")
+		assert(month.format === "percent")
+		assert.strictEqual(metricFormat[score.format](score.value(row)!), "18.96")
+		assert.strictEqual(metricFormat[month.format](month.value(row)!), "+8.42%")
+		const [headings, record] = csv(TABLES.mbank, [score, month], [row]).split("\r\n")
+		assert.isTrue(headings!.endsWith('"Momentum","1 month (%)"'))
+		assert.isTrue(record!.endsWith(",18.96,8.42"))
 	})
 	it("exports selected measurements in row order and quotes spreadsheet text", () => {
 		const column = TABLES.mbank.columns.find((c) => c.id === "1m")!

@@ -14,6 +14,8 @@ export interface NumericColumn {
 	readonly format: "percent" | "number" | "price" | "cap" | "risk"
 }
 
+export const isSigned = (column: NumericColumn) => column.format === "percent" || column.id === "mom"
+
 export interface TableConfig {
 	readonly source: SourceId
 	readonly info: readonly TextColumn[]

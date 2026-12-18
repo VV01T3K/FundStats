@@ -29,6 +29,8 @@ export const trendClass = (value: number | null) =>
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 })
 export const formatCap = (value: number) => compact.format(value)
 
+export const metricFormat = { number: formatNumber, price: formatPrice, percent: formatPercent, cap: formatCap }
+
 const rounding = new Intl.NumberFormat("en-US", { useGrouping: false, maximumFractionDigits: 2 })
 export const roundedChange = (value: number) => Number(rounding.format(value))
 export function isHighlighted(value: number, threshold: number) {

@@ -3,7 +3,7 @@ import type { SnapshotRow } from "@fundstats/shared/api"
 import { distribution, evaluate } from "./analysis.ts"
 import { roundedChange } from "./format.ts"
 import { isCount, target, type ResolvedView } from "./search.ts"
-import type { TableConfig } from "./tables/types.ts"
+import { isSigned, type TableConfig } from "./tables/types.ts"
 
 export function shortlist(config: TableConfig, view: ResolvedView, input: SnapshotRow[]) {
 	const marks = new Map<SnapshotRow, Map<string, number | true>>()
@@ -13,7 +13,7 @@ export function shortlist(config: TableConfig, view: ResolvedView, input: Snapsh
 	const occurrences = new Map<string, number>()
 	const stages = view.transforms.steps.map((step, index) => {
 		const column = config.columns.find((c) => c.id === target(step, view.period))!
-		const percentage = column.format === "percent" || column.id === "mom"
+		const signed = isSigned(column)
 		const before = rows.length
 		const stats = distribution(rows, column)
 		let count = 0
@@ -22,7 +22,7 @@ export function shortlist(config: TableConfig, view: ResolvedView, input: Snapsh
 			rows = rows.filter((row) => {
 				const raw = column.value(row)
 				if (raw === null) return false
-				const n = percentage ? roundedChange(raw) : raw
+				const n = signed ? roundedChange(raw) : raw
 				return kind === "min" ? n >= value : n <= value
 			})
 			count = rows.length
@@ -39,7 +39,7 @@ export function shortlist(config: TableConfig, view: ResolvedView, input: Snapsh
 			count = rows.length
 		} else {
 			for (const row of rows) {
-				const match = evaluate(column.value(row), { kind, value }, stats, percentage ? "percent" : column.format)
+				const match = evaluate(column.value(row), { kind, value }, stats, column.format)
 				if (match === false) continue
 				const highlights = marks.get(row) ?? new Map<string, number | true>()
 				if (highlights.get(column.id) !== true) highlights.set(column.id, match)
@@ -56,7 +56,7 @@ export function shortlist(config: TableConfig, view: ResolvedView, input: Snapsh
 			column,
 			before,
 			count,
-			values: percentage ? stats.values.map(roundedChange) : stats.values,
+			values: signed ? stats.values.map(roundedChange) : stats.values,
 		}
 	})
 	const only = view.transforms.only

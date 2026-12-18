@@ -6,7 +6,7 @@ import { ArrowLeft } from "lucide-react"
 import { historyQuery, latestQuery } from "#/web/api.ts"
 import { HistoryChart } from "#/web/components/HistoryChart.tsx"
 import { family, risk, riskLabel, marketCap } from "#/web/filters.ts"
-import { formatDateTime, formatPrice, formatPercent, formatNumber, trendClass } from "#/web/format.ts"
+import { formatDateTime, formatPrice, metricFormat, formatNumber, trendClass } from "#/web/format.ts"
 import { toPoints } from "#/web/history.ts"
 import { labels as l } from "#/web/labels.ts"
 import { sourceParams } from "#/web/sources.ts"
@@ -66,19 +66,16 @@ function Detail() {
 				<>
 					<h2>{l.returns}</h2>
 					<dl>
-						{config.columns
-							.filter((c) => c.format === "percent" || c.format === "number")
-							.map((c) => {
-								const value = c.value(row)
-								return (
-									<div key={c.id}>
-										<dt>{c.header}</dt>
-										<dd className={trendClass(value)}>
-											{value === null ? "–" : c.format === "percent" ? formatPercent(value) : formatNumber(value)}
-										</dd>
-									</div>
-								)
-							})}
+						{config.columns.map((c) => {
+							if (c.format !== "percent" && c.format !== "number") return null
+							const value = c.value(row)
+							return (
+								<div key={c.id}>
+									<dt>{c.header}</dt>
+									<dd className={trendClass(value)}>{value === null ? "–" : metricFormat[c.format](value)}</dd>
+								</div>
+							)
+						})}
 					</dl>
 					{config.categories && <p>{l.help.momentum}</p>}
 				</>
