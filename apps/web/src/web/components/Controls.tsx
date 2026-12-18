@@ -18,12 +18,28 @@ export interface Controls {
 	remember: (patch: TableSearch) => void
 }
 
-export function Popup({ trigger, children, label }: { trigger: ReactNode; children: ReactNode; label: string }) {
+export function Popup({
+	trigger,
+	children,
+	label,
+	onCloseAutoFocus,
+}: {
+	trigger: ReactNode
+	children: ReactNode
+	label: string
+	onCloseAutoFocus?: (event: Event) => void
+}) {
 	return (
 		<Popover.Root>
 			<Popover.Trigger asChild>{trigger}</Popover.Trigger>
 			<Popover.Portal>
-				<Popover.Content className="studio-pop" sideOffset={6} collisionPadding={10} aria-label={label}>
+				<Popover.Content
+					onCloseAutoFocus={onCloseAutoFocus}
+					className="studio-pop"
+					sideOffset={6}
+					collisionPadding={10}
+					aria-label={label}
+				>
 					{children}
 				</Popover.Content>
 			</Popover.Portal>

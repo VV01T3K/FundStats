@@ -2,7 +2,7 @@ import { SOURCES } from "@fundstats/shared/sources"
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { Settings2 } from "lucide-react"
-import { useState } from "react"
+import { useRef, useState } from "react"
 
 import { distribution, valuationCutoff, summary } from "#/web/analysis.ts"
 import { latestQuery } from "#/web/api.ts"
@@ -32,6 +32,11 @@ function SourceTablePage() {
 	const { defaults, remember } = useDisplay(source)
 	const view = resolveView(config, { ...defaults, ...search })
 	const [open, setOpen] = useState(false)
+	const customize = useRef<HTMLButtonElement>(null)
+	function closeSettings() {
+		setOpen(false)
+		customize.current?.focus()
+	}
 	const results = useResults(config, view, data.rows)
 	const period = results.numeric.find((c) => c.id === view.period)!
 	const { values } = distribution(results.sorted, period)
@@ -66,6 +71,7 @@ function SourceTablePage() {
 					<ExportMenu view={view} getCsv={() => csv(config, results.numeric, results.sorted)} />
 					<button
 						type="button"
+						ref={customize}
 						aria-expanded={open}
 						aria-controls="settings"
 						onClick={() => {
@@ -84,9 +90,9 @@ function SourceTablePage() {
 					<Settings
 						key={source}
 						{...controls}
-						close={() => setOpen(false)}
+						close={closeSettings}
 						reset={() => {
-							setOpen(false)
+							closeSettings()
 							remember({ columns: undefined })
 							navigate({ search: { mode: defaults.mode }, replace: true })
 						}}
@@ -94,7 +100,13 @@ function SourceTablePage() {
 				)}
 				<div className="sheet">
 					<div className="toolbar">
-						<Toolbar stages={results.stages} {...controls} changePeriod={changePeriod} total={results.sorted.length} />
+						<Toolbar
+							filteredCount={results.filteredCount}
+							stages={results.stages}
+							{...controls}
+							changePeriod={changePeriod}
+							total={results.sorted.length}
+						/>
 						<div className="summary">
 							{totals && (
 								<>
@@ -124,11 +136,21 @@ function SourceTablePage() {
 							)}
 						</div>
 					</div>
-					{view.output.chart && <Distribution values={values} period={period.header} />}
-					<DataTable cutoff={valuationCutoff(data.rows)} {...controls} results={results} onSortChange={sortBy} />
-					<a href="#top" className="back-top">
-						{l.top}
-					</a>
+					{results.sorted.length > 0 && view.output.chart && <Distribution values={values} period={period.header} />}
+					{results.sorted.length > 0 && (
+						<>
+							<DataTable
+								key={source + defaults.mode}
+								cutoff={valuationCutoff(data.rows)}
+								{...controls}
+								results={results}
+								onSortChange={sortBy}
+							/>
+							<a href="#top" className="back-top">
+								{l.top}
+							</a>
+						</>
+					)}
 				</div>
 			</div>
 		</section>

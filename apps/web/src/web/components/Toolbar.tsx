@@ -8,7 +8,7 @@ import { searchQuery } from "../api.ts"
 import { labels as l } from "../labels.ts"
 import { useMode } from "../mode.ts"
 import { setPref } from "../prefs.ts"
-import { selected } from "../search.ts"
+import { isFilter, isRank, selected } from "../search.ts"
 import type { shortlist } from "../shortlist.ts"
 import { sourceParams } from "../sources.ts"
 import { Choice, type Controls, FacetPicker, MarketFloor, Segments } from "./Controls.tsx"
@@ -92,8 +92,14 @@ export function Toolbar({
 	changePeriod,
 	stages,
 	total,
+	filteredCount,
 	...props
-}: Controls & { changePeriod: (id: string) => void; total: number; stages: ReturnType<typeof shortlist>["stages"] }) {
+}: Controls & {
+	changePeriod: (id: string) => void
+	total: number
+	filteredCount: number
+	stages: ReturnType<typeof shortlist>["stages"]
+}) {
 	const { config, view, rows, update } = props
 	const { filter } = view.transforms
 	const { setPreferred } = useMode()
@@ -114,6 +120,9 @@ export function Toolbar({
 		/>
 	)
 	const stage = stages[0]
+	const blocked = stages.find((s) => !s.count && (isRank(s.step.kind) || isFilter(s.step.kind)))
+	const clearFilters = () =>
+		update({ category: undefined, risk: undefined, family: undefined, q: undefined, floor: undefined })
 	return (
 		<>
 			<div className="bar">
@@ -134,27 +143,47 @@ export function Toolbar({
 				)}
 				{view.pro && <div className="table-actions">{period}</div>}
 			</div>
-			{count > 0 && (
+			{count > 0 && filteredCount > 0 && (
 				<div className="active-filters">
 					<span role="status">
 						{total} {l.of} {rows.length} {l.results}
 					</span>
-					<button
-						aria-label={l.clear}
-						type="button"
-						onClick={() =>
-							update({
-								category: undefined,
-								risk: undefined,
-								family: undefined,
-								q: undefined,
-								floor: undefined,
-							})
-						}
-					>
+					<button aria-label={l.clear} type="button" onClick={clearFilters}>
 						{count} {count === 1 ? l.filter : l.filterPlural}
 						<X />
 					</button>
+				</div>
+			)}
+			{!total && (
+				<div className="empty-results" role="status">
+					{!rows.length ? (
+						l.awaiting
+					) : !filteredCount ? (
+						<>
+							{l.empty}
+							<button type="button" className="link" onClick={clearFilters}>
+								{l.clear}
+							</button>
+						</>
+					) : blocked ? (
+						<>
+							{l.noHits} · {blocked.column.header}
+							<button
+								type="button"
+								className="link"
+								onClick={() => update({ steps: stages.filter((s) => s !== blocked).map((s) => s.step) })}
+							>
+								{l.dropStep} {stages.indexOf(blocked) + 1}
+							</button>
+						</>
+					) : (
+						<>
+							{l.noHighlights}
+							<button type="button" className="link" onClick={() => update({ only: undefined })}>
+								{l.showUnmarked}
+							</button>
+						</>
+					)}
 				</div>
 			)}
 			{view.pro ? (

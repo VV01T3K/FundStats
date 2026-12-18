@@ -58,5 +58,12 @@ export function useResults(config: TableConfig, view: ResolvedView, input: reado
 		return result.marks.get(row)?.get(c.id) ?? false
 	}
 	const table = useTable({ features, columns, data: result.rows, state: { sorting: [view.transforms.sort] } })
-	return { ...result, visible, numeric, highlight, sorted: table.getRowModel().rows.map((row) => row.original) }
+	return {
+		...result,
+		filteredCount: rows.length,
+		visible,
+		numeric,
+		highlight,
+		sorted: table.getRowModel().rows.map((row) => row.original),
+	}
 }

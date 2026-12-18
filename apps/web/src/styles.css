@@ -407,11 +407,14 @@ aside input[type="number"] {
 	isolation: isolate;
 }
 table[data-slot="table"] {
+	table-layout: fixed;
 	font-size: 15px;
 	text-align: right;
 }
 table [data-slot="table-head"],
 table [data-slot="table-cell"] {
+	overflow-wrap: anywhere;
+	white-space: normal;
 	padding: 0 14px;
 	text-align: right;
 }
@@ -423,10 +426,15 @@ table [data-slot="table-head"] {
 	height: 46px;
 }
 table th button {
+	max-width: 100%;
+	text-align: inherit;
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
 	min-height: 42px;
+}
+table th:has(.tip) button:not(.tip) {
+	max-width: calc(100% - 23px);
 }
 table th svg {
 	width: 16px;
@@ -447,12 +455,8 @@ table [data-slot="table-cell"] {
 	height: 73px;
 }
 table :is(th, td):first-child {
-	position: sticky;
-	left: 0;
 	text-align: left;
-	white-space: normal;
-	min-width: min(215px, 41cqw);
-	z-index: 1;
+	width: 38%;
 }
 table td:first-child {
 	background: var(--background);
@@ -553,6 +557,7 @@ td:nth-child(2) {
 	margin-right: 12px;
 }
 .detail p {
+	overflow-wrap: anywhere;
 	margin-block: 12px;
 }
 .detail dl {
@@ -756,7 +761,8 @@ td:nth-child(2) {
 	font-size: 0.875rem;
 	color: var(--muted-foreground);
 }
-.learned .sidebar .to-side,
+.learned .step-up,
+.sidebar .to-side,
 :root:not(.sidebar) .to-top {
 	display: none;
 }
@@ -878,9 +884,6 @@ td:nth-child(2) {
 	}
 	.coin-table .narrow-title {
 		display: inline;
-	}
-	.coin-table :is(th, td):first-child {
-		min-width: 24cqw;
 	}
 	.coin-table th[data-field="cap"] .tip {
 		padding: 1px;
@@ -1036,6 +1039,56 @@ kbd {
 	padding: 2px 6px;
 	border-radius: 4px;
 }
+.empty-results {
+	display: flex;
+	align-items: center;
+	gap: 6px 12px;
+	flex-wrap: wrap;
+	font-size: 14px;
+	padding: 12px 16px;
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+}
+.empty-results button {
+	font-weight: 600;
+	min-height: 32px;
+}
+.column-pages,
+.column-pages span,
+.column-pages button {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+.column-pages {
+	flex-wrap: wrap;
+	color: var(--muted-foreground);
+	font-size: 13px;
+	margin-bottom: 8px;
+}
+.column-pages span:first-child {
+	margin-right: auto;
+}
+.column-pages span:nth-child(2) {
+	font-size: 12px;
+}
+@container (max-width: 460px) {
+	.column-pages span:nth-child(2) {
+		order: 3;
+		width: 100%;
+	}
+}
+.column-pages button {
+	justify-content: center;
+	width: 36px;
+	height: 36px;
+	border: 1px solid var(--input);
+	color: var(--primary);
+	border-radius: var(--radius);
+}
+.column-pages button:hover {
+	background: var(--accent);
+}
 .active-filters {
 	font-size: 13px;
 	color: var(--muted-foreground);
@@ -1099,6 +1152,15 @@ button[data-active="true"],
 	width: min(410px, 90cqw);
 	z-index: 10;
 	white-space: normal;
+}
+.matches a,
+.facets label {
+	overflow-wrap: anywhere;
+}
+.matches img,
+.facets input,
+.matches a small {
+	flex: none;
 }
 .matches a small,
 .facets label small {
@@ -1224,6 +1286,9 @@ aside .facets :is(label, button) {
 	height: 24px;
 	cursor: pointer;
 }
+.threshold input:focus-visible {
+	border-radius: 6px;
+}
 .threshold input::-webkit-slider-thumb {
 	appearance: none;
 	position: relative;
@@ -1274,15 +1339,34 @@ aside .facets :is(label, button) {
 [data-pro="true"] tr:focus-within td {
 	background: var(--muted);
 }
-[data-pro="true"] table :is(th, td):first-child {
-	width: min(360px, 43cqw);
-	min-width: min(240px, 43cqw);
+table th:first-child:nth-last-child(4) {
+	width: 52%;
 }
-[data-pro="true"] table :is(td, th)[data-field="family"] {
-	min-width: 152px;
-	max-width: 220px;
-	overflow-wrap: anywhere;
-	white-space: normal;
+table th:first-child:has(~ th:nth-child(6)) {
+	width: 28%;
+}
+table th:first-child:has(~ th:nth-child(9)) {
+	width: 22%;
+}
+@container (min-width: 500px) and (max-width: 1040px) {
+	table th[data-field="mom"] {
+		width: 148px;
+	}
+	table th[data-field="mom"]:has(.tip) button {
+		gap: 1px;
+	}
+}
+@container (max-width: 820px) {
+	table [data-slot="table-head"],
+	table [data-slot="table-cell"] {
+		padding-inline: 6px;
+	}
+	table th[data-field="mom"] {
+		width: 134px;
+	}
+	table th:first-child:has(~ th:nth-child(6)) {
+		width: 24%;
+	}
 }
 @container (max-width:1050px) {
 	.bar .search {
@@ -1615,6 +1699,7 @@ aside .facets :is(label, button) {
 	text-align: left;
 	border-radius: 6px;
 }
+.step-menu button:focus-visible,
 .step-menu button:hover {
 	background: var(--accent);
 	color: var(--primary);
@@ -1675,9 +1760,7 @@ table .cut td:first-child {
 	height: 44px;
 }
 .cut td > div {
-	position: sticky;
-	left: 8px;
-	width: calc(100cqw - 30px);
+	flex-wrap: wrap;
 	color: var(--muted-foreground);
 	font-size: 13px;
 }
@@ -1758,7 +1841,7 @@ table tr.outside td:first-child {
 		width: 100%;
 	}
 	.bar .table-actions {
-		order: 3;
+		order: 1;
 	}
 	.step-up span {
 		display: none;
@@ -1847,16 +1930,7 @@ table tr.outside td:first-child {
 	[data-pro="true"] table [data-slot="table-cell"] {
 		font-size: 13px;
 	}
-	[data-pro="true"] table :is(th, td):first-child {
-		width: 41cqw;
-		min-width: 41cqw;
-	}
-	[data-pro="true"] th:nth-child(2):nth-last-child(n + 4) {
-		min-width: 33cqw;
-	}
-	[data-pro="true"] th:nth-child(3):nth-last-child(n + 3) {
-		min-width: 26cqw;
-	}
+
 	.summary {
 		font-size: 12px;
 		gap: 4px 10px;
@@ -1891,11 +1965,44 @@ table tr.outside td:first-child {
 	.bar .floor {
 		order: 2;
 	}
+	.bar:has(.floor) .search {
+		flex: 1;
+	}
 	.marker {
 		display: none;
 	}
 }
-@container (max-width:355px) {
+@container (max-width: 500px) {
+	table th:first-child:nth-last-child(4) {
+		width: 45%;
+	}
+	table th:first-child:has(~ th[data-field="mom"]) {
+		width: 38%;
+	}
+	table th[data-field="mom"] {
+		width: 120px;
+	}
+	[data-compact-coins="true"] th:first-child {
+		width: 27%;
+	}
+	[data-compact-coins="true"] th[data-field="price"] {
+		width: 27%;
+	}
+}
+@container (max-width: 355px) {
+	table th[data-field="mom"] {
+		width: 86px;
+	}
+	th[data-field="mom"] .wide-title {
+		display: none;
+	}
+	th[data-field="mom"] .narrow-title {
+		display: inline;
+	}
+	.coin-table td[data-field] span {
+		margin-inline: -3px;
+		padding-inline: 3px;
+	}
 	.step-body {
 		grid-template-columns: 1fr;
 	}

@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, GripVertical, Plus, X } from "lucide-react"
 import { Popover } from "radix-ui"
-import { useState } from "react"
+import { useRef, useState } from "react"
 
 import { formatCap } from "../format.ts"
 import { labels as l } from "../labels.ts"
@@ -78,7 +78,7 @@ export function Slider({
 			</div>
 			<div className="stops">
 				{points.map((n) => (
-					<button type="button" key={n} aria-pressed={value === n} onClick={() => change(n)}>
+					<button type="button" key={n} tabIndex={-1} aria-pressed={value === n} onClick={() => change(n)}>
 						{label(n)}
 					</button>
 				))}
@@ -157,6 +157,8 @@ function Actions({ column, choose }: { column: NumericColumn; choose: (kind: Kin
 
 export function Shortlist({ config, view, stages, update }: Controls & { stages: Stage[] }) {
 	const { steps } = view.transforms
+	const adding = useRef(false)
+	const latest = useRef<HTMLButtonElement>(null)
 	const [drag, setDrag] = useState<number | null>(null)
 	function commit(next: Step[]) {
 		update({
@@ -207,6 +209,13 @@ export function Shortlist({ config, view, stages, update }: Controls & { stages:
 				)}
 				<Popup
 					label={l.add}
+					onCloseAutoFocus={(event) => {
+						if (adding.current) {
+							event.preventDefault()
+							adding.current = false
+							latest.current?.focus()
+						}
+					}}
 					trigger={
 						<button type="button" className="control primary">
 							<Plus />
@@ -214,7 +223,13 @@ export function Shortlist({ config, view, stages, update }: Controls & { stages:
 						</button>
 					}
 				>
-					<Actions column={current} choose={(kind) => choose(steps.length, kind, "period")} />
+					<Actions
+						column={current}
+						choose={(kind) => {
+							adding.current = true
+							choose(steps.length, kind, "period")
+						}}
+					/>
 				</Popup>
 			</div>
 			{!steps.length ? (
@@ -284,7 +299,7 @@ export function Shortlist({ config, view, stages, update }: Controls & { stages:
 									<Popup
 										label={l.chooseColumn}
 										trigger={
-											<button type="button">
+											<button type="button" ref={i === steps.length - 1 ? latest : undefined}>
 												{column.header}
 												<ChevronDown />
 											</button>

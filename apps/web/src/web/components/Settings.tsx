@@ -5,19 +5,20 @@ import { Columns } from "./Columns.tsx"
 import { type Controls, Choice, FacetPicker } from "./Controls.tsx"
 import { Tip } from "./Tip.tsx"
 
-export function Settings({
-	close,
-	reset,
-
-	...props
-}: Controls & { close: () => void; reset: () => void }) {
+export function Settings({ close, reset, ...props }: Controls & { close: () => void; reset: () => void }) {
 	const { config, view, update } = props
 	const options = [
 		{ id: "period", header: l.active },
 		...config.columns.filter((c) => c.id !== view.period && view.output.columns.includes(c.id)),
 	]
 	return (
-		<aside id="settings" aria-label={l.settings}>
+		<aside
+			id="settings"
+			aria-label={l.settings}
+			onKeyDown={(e) => {
+				if (e.key === "Escape" && !e.defaultPrevented && e.currentTarget.contains(e.target as Node)) close()
+			}}
+		>
 			<div className="between">
 				<h2>{l.settings}</h2>
 				<button type="button" aria-label={l.close} onClick={close}>

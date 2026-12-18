@@ -16,7 +16,7 @@ Pro lets people compose a sequence of live controls. Its starting example for fu
 
 Use locally hosted DM Sans with tabular figures, a 15px table, 13px secondary text, 32px desktop titles and 24px phone titles. Keep names left aligned and signed changes right aligned. Use a white canvas and lavender controls, dark ink, purple active controls and semantic green and red for changes. Amber marks matching cells while preserving their signs. A purple colour scale conveys relative position without implying that higher is better. Night mode reverses the surfaces and lifts text contrast.
 
-Use 8px control corners and 12px panel corners. Give names room to wrap. Keep a fund’s identity readable while scrolling added columns. Explain terms at the point of use, with keyboard and touch access. Respect reduced motion. First-party cookies remember navigation, theme, mode, the dismissed hint and column choices per source and mode.
+Use 8px control corners and 12px panel corners. Give names room to wrap. When measurements exceed the available width, page through columns alongside the same instrument names. Keep the active sort visible. Paging never limits exports or changes the shortlist. Explain terms at the point of use, with keyboard and touch access. Respect reduced motion. First-party cookies remember navigation, theme, mode, the dismissed hint and column choices per source and mode.
 
 ## Data semantics
 
