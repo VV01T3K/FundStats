@@ -40,7 +40,37 @@ export const latestQuery = (source: SourceId) =>
 	queryOptions({
 		queryKey: ["latest", source],
 		queryFn: () => callApi((api) => api.sources.latest({ params: { source } })),
-		staleTime: 60_000,
-		// The collector updates crypto every 6 hours by default; keep an open tab reasonably fresh.
-		refetchInterval: 5 * 60_000,
+		staleTime: 30_000,
+	})
+
+/** Every source's freshness, for the sidebar's status dots. */
+export const sourcesQuery = () =>
+	queryOptions({
+		queryKey: ["sources"],
+		queryFn: () => callApi((api) => api.sources.list()),
+		staleTime: 30_000,
+	})
+
+/** Instruments in every source matching `q`, for the search box's suggestions. */
+export const searchQuery = (q: string) =>
+	queryOptions({
+		queryKey: ["search", q],
+		queryFn: () => callApi((api) => api.sources.search({ query: { q, limit: 24 } })),
+		staleTime: 5 * 60_000,
+	})
+
+/** The API's maximum: years of daily points for any source (older crypto quotes are thinned to one a day). */
+const HISTORY_LIMIT = 5000
+
+/** An instrument's stored history, newest first; null when the source never reported it. */
+export const historyQuery = (source: SourceId, externalId: string) =>
+	queryOptions({
+		queryKey: ["history", source, externalId],
+		queryFn: () =>
+			callApi((api) =>
+				api.sources
+					.history({ params: { source, externalId }, query: { limit: HISTORY_LIMIT } })
+					.pipe(Effect.catchTags({ InstrumentNotFound: () => Effect.succeed(null) })),
+			),
+		staleTime: 5 * 60_000,
 	})

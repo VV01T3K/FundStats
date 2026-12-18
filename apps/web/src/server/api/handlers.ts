@@ -6,8 +6,10 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { HttpApiBuilder, HttpApiError } from "effect/http-api"
 import * as Layer from "effect/Layer"
+import * as Stream from "effect/Stream"
 
 const DEFAULT_HISTORY_LIMIT = 500
+const DEFAULT_SEARCH_LIMIT = 30
 
 /** A source is stale when its last run failed or its last success is more than two intervals old. */
 export const isStale = (summary: RunSummary, interval: Duration.Duration, now: number) => {
@@ -70,6 +72,7 @@ const SourcesHandlers = HttpApiBuilder.group(
 	"sources",
 	Effect.fn("SourcesApi.handlers")(function* (handlers) {
 		const store = yield* Store
+		const changes = yield* Store.changes
 		const withStore = <A, E>(effect: Effect.Effect<A, E, Store>) => effect.pipe(Effect.provideService(Store, store))
 
 		return handlers
@@ -105,6 +108,23 @@ const SourcesHandlers = HttpApiBuilder.group(
 					}
 					return { source: id, externalId: params.externalId, name: result.name, points: result.points }
 				}),
+			)
+			.handle("search", ({ query }) =>
+				store.search(query.q, query.limit ?? DEFAULT_SEARCH_LIMIT).pipe(
+					Effect.map((hits) => ({
+						query: query.q,
+						hits: hits.flatMap((hit) => (isSourceId(hit.source) ? [{ ...hit, source: hit.source }] : [])),
+					})),
+					Effect.orDie,
+				),
+			)
+			.handle("events", () =>
+				Effect.succeed(
+					changes.pipe(
+						Stream.filter(isSourceId),
+						Stream.map((source) => ({ source })),
+					),
+				),
 			)
 	}),
 )
