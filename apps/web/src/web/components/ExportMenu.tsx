@@ -10,7 +10,13 @@ export function ExportMenu({ getCsv, view }: { getCsv: () => string; view: Resol
 		const url = new URL(window.location.href)
 		url.searchParams.set("mode", view.pro ? "pro" : "simple")
 		url.searchParams.set("columns", output.columns.join(","))
-		for (const key of ["spark", "compact", "wide"] as const) url.searchParams.set(key, String(output[key]))
+		url.searchParams.set("period", view.period)
+		if (view.pro) url.searchParams.set("steps", JSON.stringify(view.transforms.steps))
+		else {
+			url.searchParams.delete("steps")
+			url.searchParams.set("threshold", String(view.transforms.steps[0]!.value))
+		}
+		url.searchParams.delete("rules")
 		return url.href
 	}
 	const [status, setStatus] = useState("")

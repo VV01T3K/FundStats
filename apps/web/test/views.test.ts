@@ -10,8 +10,8 @@ import { filterRows } from "#/web/filters.ts"
 import { formatPercent, isHighlighted } from "#/web/format.ts"
 import { chartSeries, toPoints, coveredRanges, pickRange, rangeWindow, clip } from "#/web/history.ts"
 import { resolveView, validateTableSearch } from "#/web/search.ts"
+import { shortlist, histogram } from "#/web/shortlist.ts"
 import { TABLES } from "#/web/tables/index.ts"
-import { fields } from "#/web/tables/types.ts"
 
 const run = (status: CollectionRun["status"], startedAt: DateTime.Utc): CollectionRun => ({
 	id: 1,
@@ -52,50 +52,45 @@ describe("table view search params", () => {
 		assert.strictEqual(view.period, "1m")
 		assert.strictEqual(view.transforms.filter.category, "all")
 		assert.deepStrictEqual(view.output.columns, ["1m", "1y"])
-		assert.strictEqual(view.transforms.rules.period?.value, 5)
+		assert.strictEqual(view.transforms.steps[0]?.value, 5)
 	})
 
-	it("starts small and opens all provider fields and trends in Pro", () => {
+	it("starts with a period highlight and offers an ordered shortlist for every source", () => {
 		for (const config of Object.values(TABLES)) {
 			const simple = resolveView(config, {})
 			const pro = resolveView(config, validateTableSearch({ mode: "pro" }))
-			assert.isFalse(simple.pro || simple.output.spark)
-			assert.isTrue(pro.output.compact && pro.output.wide && pro.output.spark)
-			assert.sameMembers(
-				pro.output.columns,
-				fields(config).map((c) => c.id),
+			assert.deepStrictEqual(simple.transforms.steps, [
+				{ kind: "move", column: "period", value: config.defaultThreshold },
+			])
+			assert.deepStrictEqual(
+				pro.transforms.steps.map((s) => s.kind),
+				["min", "first", "above"],
 			)
-			assert.isBelow(simple.output.columns.length, pro.output.columns.length)
 			assert.include(config.stops, config.defaultThreshold)
+			assert.include(pro.output.columns, pro.period)
+			assert.include(pro.output.columns, pro.transforms.sort.id)
 		}
 	})
-	it("round-trips Pro display choices and market rank rules", () => {
-		const view = resolveView(
-			TABLES.coingecko,
-			validateTableSearch({
-				mode: "pro",
-				spark: false,
-				compact: false,
-				wide: false,
-				columns: "24h,marketRank",
-				period: "24h",
-				rules: { marketRank: { kind: "bottom", value: 5 } },
-			}),
+	it("round-trips an ordered list, including repeated measures, a market rank and an empty list", () => {
+		const steps = [
+			{ column: "marketRank", kind: "max", value: 100 },
+			{ column: "period", kind: "move", value: 15 },
+			{ column: "period", kind: "bottom", value: 5 },
+		]
+		const raw = { mode: "pro", period: "24h", columns: "price", steps }
+		const view = resolveView(TABLES.coingecko, validateTableSearch(JSON.parse(JSON.stringify(raw))))
+		assert.deepStrictEqual(view.output.columns, ["24h", "price", "marketRank"])
+		assert.deepStrictEqual(view.transforms.steps, steps)
+		assert.deepStrictEqual(
+			resolveView(TABLES.coingecko, validateTableSearch({ ...raw, steps: [] })).transforms.steps,
+			[],
 		)
-		assert.deepStrictEqual(view.output, {
-			columns: ["24h", "marketRank"],
-			chart: false,
-			spark: false,
-			compact: false,
-			wide: false,
-		})
-		assert.deepStrictEqual(view.transforms.rules.marketRank, { kind: "bottom", value: 5 })
 	})
 	it("crypto: the period drives the default sort; threshold is kept", () => {
 		const view = resolveView(TABLES.coingecko, validateTableSearch({ period: "7d", threshold: "20" }))
 		assert.strictEqual(view.transforms.sort.id, "7d")
 		assert.strictEqual(view.period, "7d")
-		assert.strictEqual(view.transforms.rules.period?.value, 20)
+		assert.strictEqual(view.transforms.steps[0]?.value, 20)
 	})
 
 	it("funds: ?sort=mom&category=dłużny", () => {
@@ -141,6 +136,7 @@ describe("source filters", () => {
 		const view = resolveView(
 			TABLES.coingecko,
 			validateTableSearch({
+				mode: "pro",
 				period: "7d",
 				columns: "price,7d,mom,price",
 				chart: true,
@@ -154,14 +150,82 @@ describe("source filters", () => {
 			}),
 		)
 		assert.deepStrictEqual(view.output.columns, ["7d", "price"])
-		assert.deepStrictEqual(view.transforms.rules, {
-			price: { kind: "scale", value: 0 },
-			period: { kind: "move", value: 50 },
-		})
+		assert.deepStrictEqual(view.transforms.steps, [{ column: "price", kind: "scale", value: 0 }])
 		assert.isTrue(view.transforms.only && view.output.chart)
 		assert.strictEqual(view.transforms.rank, "price")
 	})
 
+	const sample = [8, 7, 6, 5, 4, 3].map((change_1m, i) => ({
+		...fund,
+		instrumentId: i + 10,
+		metrics: { change_1m, change_1y: i === 0 ? -1 : 12 },
+	}))
+	it("runs cutoffs in order and excludes previews from the returned rows and later highlights", () => {
+		const min = { kind: "min", column: "1y", value: 10 } as const
+		const top = { kind: "first", column: "period", value: 2 } as const
+		const mark = { kind: "above", column: "period", value: 3 } as const
+		const run = (steps: Array<typeof min | typeof top | typeof mark>) =>
+			shortlist(TABLES.mbank, resolveView(TABLES.mbank, { mode: "pro", steps }), sample)
+		const result = run([min, top, mark])
+		assert.deepStrictEqual(
+			result.stages.map((s) => [s.before, s.count]),
+			[
+				[6, 5],
+				[5, 2],
+				[2, 2],
+			],
+		)
+		assert.deepStrictEqual(result.rows, sample.slice(1, 3))
+		assert.deepStrictEqual(result.outside, sample.slice(3, 5))
+		assert.isFalse(result.marks.has(sample[3]!))
+		assert.deepStrictEqual(run([top, min]).rows, [sample[1]!])
+		assert.deepStrictEqual(run([top, min]).outside, [])
+	})
+	it("keeps an exact bottom N in a tie, excludes missing values and reverses the default ordering", () => {
+		const steps = [{ kind: "last", column: "period", value: 1 }] as const
+		const view = resolveView(TABLES.mbank, { mode: "pro", steps: [...steps] })
+		const tied = { ...sample[5]!, instrumentId: 25 }
+		const result = shortlist(TABLES.mbank, view, [fund, tied, ...sample])
+		assert.isFalse(view.transforms.sort.desc)
+		assert.deepStrictEqual(result.rows, [sample[5]!])
+		assert.deepStrictEqual(result.outside, [tied, sample[4]!])
+	})
+	it("unions highlights without changing the rank population or including preview rows", () => {
+		const view = resolveView(TABLES.mbank, {
+			mode: "pro",
+			only: true,
+			steps: [
+				{ kind: "first", column: "period", value: 4 },
+				{ kind: "above", column: "period", value: 7 },
+				{ kind: "bottom", column: "period", value: 1 },
+			],
+		})
+		const result = shortlist(TABLES.mbank, view, sample)
+		assert.deepStrictEqual(result.rows, [sample[0]!, sample[3]!])
+		assert.deepStrictEqual(result.outside, [])
+		assert.deepStrictEqual(
+			result.stages.map((s) => s.count),
+			[4, 1, 1],
+		)
+	})
+	it("keeps the histogram in sync with displayed percentage precision and tied highlights", () => {
+		const view = resolveView(TABLES.mbank, {
+			mode: "pro",
+			steps: [
+				{ kind: "min", column: "period", value: 5 },
+				{ kind: "top", column: "period", value: 1 },
+			],
+		})
+		const rows = [4.999, 5.25, 5.25].map((change_1m) => ({ ...fund, metrics: { change_1m } }))
+		const result = shortlist(TABLES.mbank, view, rows)
+		for (const stage of result.stages) {
+			const bins = histogram(stage, [0, 1, 5, 10])
+			assert.strictEqual(
+				bins.reduce((sum, b) => sum + b.matched, 0),
+				stage.count,
+			)
+		}
+	})
 	it("exports selected measurements in row order and quotes spreadsheet text", () => {
 		const column = TABLES.mbank.columns.find((c) => c.id === "1m")!
 		const text = csv(TABLES.mbank, [column], [{ ...fund, name: '=X,"Y"', metrics: { change_1m: -2.3 } }, fund])

@@ -1,25 +1,27 @@
 # FundStats Studio
 
-Use one workspace for browsing and analysis. Simple opens with a short table. Pro opens the same data with every column, compact rows, history sparklines and a sort and filter menu on each column. Both modes use labelled slider stops and category chips. Customize opens an inspector alongside it, keeping the results in sight. A phone puts sources across the top and settings above the table. The chart and each added column answer a specific question. No row selection is needed.
+Simple answers two questions for someone checking the market. How did these funds or coins do over a period? Which moved most? The return period and a slider for gains and losses stay in sight above the results. A dismissible invitation opens Pro for people who want to build a shortlist.
+
+Pro lets people compose a sequence of live controls. Its starting example for funds keeps one-year returns of at least 10%, takes the top five by momentum and highlights moves above 5% for the chosen period. These are editable examples, not recommendations. A phone stacks controls in execution order and keeps their values and counts visible.
 
 ## Structure
 
-- Source order and the landing source come from one list. The desktop rail has space for saved views and a watchlist in the future.
-- The title, collection time, export and Customize actions stay together. The main period is visible beside search and filters. A change to this period updates the main column, its rule and the returns distribution.
-- A view is described by serializable source, filters, columns, order, highlight rules, percentile and chart settings. URL links restore the view against the latest data. CSV captures the current rows in order.
-- For a future custom indicator, a Pipeline tab can occupy the same space as the table or chart. It would show sources, transformations and the output from left to right with a preview below. The inspector would edit the selected step. No pipeline controls appear in ordinary views.
-- Keep export destinations together so Excel, copy, chart PNG and API links can join later. Keep UI labels separate from stable identifiers for a future Polish translation.
+- Source order and the landing source come from one list. The default navigation uses top tabs. Wider screens can use a sidebar with space for saved views and a watchlist in the future.
+- The title, collection time, export and Customize actions stay together. Customize holds less frequent choices such as columns, percentile rank and the returns chart.
+- Pro controls live on the main screen. Add, remove, drag or use the handle menu to move one. The action and measure open menus. Sliders have labelled stops and the current value opens an exact input. Each control shows its effect on the rows it received.
+- A view describes the source, initial filters, ordered steps, sort, output columns and chart. Share links restore the view against the latest data. CSV captures only the current results in order.
+- A future Pipeline tab could show sources, transformations and the output with a preview below. The inspector would edit the selected step. Keep export destinations together for future formats and labels separate from stable identifiers for a Polish translation.
 
 ## Visual system
 
-Use locally hosted DM Sans with tabular figures, a 15px table, 13px secondary text, 32px desktop titles and 24px phone titles. Keep names left aligned and signed changes right aligned. Use a white canvas and lavender rail, dark ink, purple active controls and semantic green and red for changes. Night mode reverses the surfaces and lifts text contrast. The colour scale uses purple intensity to convey relative position without implying that a higher value is better.
+Use locally hosted DM Sans with tabular figures, a 15px table, 13px secondary text, 32px desktop titles and 24px phone titles. Keep names left aligned and signed changes right aligned. Use a white canvas and lavender controls, dark ink, purple active controls and semantic green and red for changes. Amber marks matching cells while preserving their signs. A purple colour scale conveys relative position without implying that higher is better. Night mode reverses the surfaces and lifts text contrast.
 
-Use 8px control corners, 12px panel corners and a single border per surface. Give names room to wrap. Keep a fund’s identity readable while scrolling added columns. Explain terms at the point of use, with keyboard and touch access. Respect reduced motion.
-
-## Navigation and discovery
-
-The default navigation uses top tabs, familiar from the original application. On wider screens visitors can choose a sidebar. A first-party preferences cookie remembers the mode, layout, theme and dismissal of a single Customize hint. The hint disappears when Customize opens. Phones always use top tabs. Remember density, width and sparklines per mode, and column choices per source and mode. Shared links specify their own display settings.
+Use 8px control corners and 12px panel corners. Give names room to wrap. Keep a fund’s identity readable while scrolling added columns. Explain terms at the point of use, with keyboard and touch access. Respect reduced motion. First-party cookies remember navigation, theme, mode, the dismissed hint and column choices per source and mode.
 
 ## Data semantics
 
-Rank and highlight rules use the group left after search and source filters. Highlight-only mode shows the union of matching cells without recalculating the ranks. The median, share of gains and histogram use the visible group’s known returns. Missing values do not count as zero. Mark a valuation only when it falls more than three weekdays behind the most common date across the entire source. Use the earlier date in a tie. Missing dates have a separate label.
+Search and source filters establish the group for percentile rank. Each shortlist step acts on the previous step’s rows. A rank cutoff keeps an exact number of known values, using instrument ID to break ties. Rank highlights include ties. Highlight-only mode shows the union of matching cells without recalculating the ranks. The median, share of gains and returns chart use the visible group’s known returns.
+
+When the last step that removes rows is a rank cutoff, show up to two more rows below a clear boundary. They stay outside totals and exports until the cutoff changes. Hide this preview in highlight-only mode.
+
+Missing values do not count as zero. Mark a valuation only when it falls more than three weekdays behind the most common date across the entire source. Use the earlier date in a tie. Missing dates have a separate label.

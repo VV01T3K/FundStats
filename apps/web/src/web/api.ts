@@ -51,19 +51,6 @@ export const sourcesQuery = () =>
 		staleTime: 30_000,
 	})
 
-/** How many recent points each sparkline draws. */
-const SPARKLINE_POINTS = 24
-
-/** The last points of every instrument of a source, keyed by external id, in one request. */
-export const sparklinesQuery = (source: SourceId) =>
-	queryOptions({
-		queryKey: ["sparklines", source],
-		queryFn: () =>
-			callApi((api) => api.sources.sparklines({ params: { source }, query: { points: SPARKLINE_POINTS } })),
-		select: (data) => new Map(data.series.map((s) => [s.externalId, s.values])),
-		staleTime: 30_000,
-	})
-
 /** Instruments in every source matching `q`, for the search box's suggestions. */
 export const searchQuery = (q: string) =>
 	queryOptions({

@@ -65,9 +65,9 @@ export function SourceNav() {
 										...prev,
 										mode: value,
 										columns: undefined,
-										compact: undefined,
-										spark: undefined,
-										wide: undefined,
+										sort: undefined,
+										dir: undefined,
+										only: undefined,
 									}),
 								})
 							}}

@@ -1,15 +1,18 @@
 import { SOURCES } from "@fundstats/shared/sources"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { Columns3, Search, X } from "lucide-react"
+import { ArrowRight, CalendarDays, Highlighter, Search, X } from "lucide-react"
 import { useState, useRef, useEffect } from "react"
 
 import { searchQuery } from "../api.ts"
 import { labels as l } from "../labels.ts"
+import { useMode } from "../mode.ts"
+import { setPref } from "../prefs.ts"
 import { selected } from "../search.ts"
+import type { shortlist } from "../shortlist.ts"
 import { sourceParams } from "../sources.ts"
-import { Columns } from "./Columns.tsx"
-import { Choice, type Controls, FacetPicker, MarketFloor, Popup, Segments, ThresholdSlider } from "./Controls.tsx"
+import { Choice, type Controls, FacetPicker, MarketFloor, Segments } from "./Controls.tsx"
+import { Shortlist, Slider } from "./Shortlist.tsx"
 
 function SearchField({ view, update, config }: Controls) {
 	const input = useRef<HTMLInputElement>(null)
@@ -87,11 +90,13 @@ function SearchField({ view, update, config }: Controls) {
 
 export function Toolbar({
 	changePeriod,
+	stages,
 	total,
 	...props
-}: Controls & { changePeriod: (id: string) => void; total: number }) {
+}: Controls & { changePeriod: (id: string) => void; total: number; stages: ReturnType<typeof shortlist>["stages"] }) {
 	const { config, view, rows, update } = props
-	const { filter, only, rules } = view.transforms
+	const { filter } = view.transforms
+	const { setPreferred } = useMode()
 	const categories = selected(filter.category)
 	const count = [
 		filter.q,
@@ -99,9 +104,16 @@ export function Toolbar({
 		selected(filter.risk).length,
 		selected(filter.family).length,
 		filter.floor,
-		only,
 	].filter(Boolean).length
-	const kind = rules.period?.kind
+	const period = (
+		<Choice
+			label={l.period}
+			items={config.columns.filter((c) => c.format === "percent")}
+			value={view.period}
+			change={changePeriod}
+		/>
+	)
+	const stage = stages[0]
 	return (
 		<>
 			<div className="bar">
@@ -115,65 +127,94 @@ export function Toolbar({
 							change={(category) => update({ category: category === "all" ? undefined : [category] })}
 						/>
 						<FacetPicker {...props} facet="risk" />
+						{view.pro && <FacetPicker {...props} facet="family" />}
 					</>
 				) : (
 					<MarketFloor {...props} />
 				)}
-				<div className="table-actions">
-					<Choice
-						label={l.period}
-						items={config.columns.filter((c) => c.format === "percent")}
-						value={view.period}
-						change={changePeriod}
-					/>
-					{view.pro && (
-						<Popup
-							label={l.columns}
-							trigger={
-								<button type="button" className="control">
-									<Columns3 />
-									{l.columns}
-								</button>
-							}
-						>
-							<Columns {...props} />
-						</Popup>
-					)}
+				{view.pro && <div className="table-actions">{period}</div>}
+			</div>
+			{count > 0 && (
+				<div className="active-filters">
+					<span role="status">
+						{total} {l.of} {rows.length} {l.results}
+					</span>
+					<button
+						aria-label={l.clear}
+						type="button"
+						onClick={() =>
+							update({
+								category: undefined,
+								risk: undefined,
+								family: undefined,
+								q: undefined,
+								floor: undefined,
+							})
+						}
+					>
+						{count} {count === 1 ? l.filter : l.filterPlural}
+						<X />
+					</button>
 				</div>
-			</div>
-			<div className="readout">
-				{count > 0 && (
-					<div className="active-filters">
-						<span role="status">
-							{total} {l.of} {rows.length} {l.results}
-						</span>
-						<button
-							aria-label={l.clear}
-							type="button"
-							onClick={() =>
-								update({
-									category: undefined,
-									risk: undefined,
-									family: undefined,
-									q: undefined,
-									floor: undefined,
-									only: undefined,
-								})
-							}
-						>
-							{count} {count === 1 ? l.filter : l.filterPlural}
-							<X />
-						</button>
-					</div>
-				)}
-				{kind === "above" || kind === "move" || kind === "off" ? (
-					<ThresholdSlider {...props} />
-				) : (
-					<strong>
-						{kind && l.rules[kind]} {kind !== "scale" && rules.period?.value}
-					</strong>
-				)}
-			</div>
+			)}
+			{view.pro ? (
+				<Shortlist stages={stages} {...props} />
+			) : (
+				stage && (
+					<>
+						<div className="quick">
+							<div className="look">
+								<strong>
+									<CalendarDays />
+									{l.look}
+								</strong>
+								{period}
+							</div>
+							<div className="movement">
+								<div className="reading">
+									<strong>
+										<Highlighter />
+										{l.moves}
+									</strong>
+									<b>{stage.step.value ? "±" + stage.step.value + "%" : l.off}</b>
+									<small>
+										{stage.count} {l.of} {stage.before} {l.marked}
+									</small>
+								</div>
+								<Slider
+									simple
+									stage={stage}
+									stops={config.stops}
+									change={(n) => update({ threshold: n, only: n ? view.transforms.only || undefined : undefined })}
+								/>
+							</div>
+						</div>
+						<div className="step-up">
+							<span>{l.intro}</span>
+							<button
+								type="button"
+								onClick={() => {
+									setPref("pro", true)
+									setPreferred(true)
+									update({
+										mode: "pro",
+										columns: undefined,
+										sort: undefined,
+										dir: undefined,
+										only: undefined,
+									})
+								}}
+							>
+								{l.build}
+								<ArrowRight />
+							</button>
+							<button type="button" className="dismiss" aria-label={l.dismiss} onClick={() => setPref("learned", true)}>
+								<X />
+							</button>
+						</div>
+					</>
+				)
+			)}
 		</>
 	)
 }

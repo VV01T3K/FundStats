@@ -4,7 +4,19 @@ import { labels } from "./labels.ts"
 import { fields, type TableConfig } from "./tables/types.ts"
 
 export type Rule = { kind: keyof typeof labels.rules; value: number }
-type Rules = Record<string, Rule>
+export type Step = { column: string; kind: Rule["kind"] | "min" | "max" | "first" | "last"; value: number }
+export const isRank = (kind: Step["kind"]) => kind === "first" || kind === "last"
+export const isFilter = (kind: Step["kind"]) => kind === "min" || kind === "max"
+export const isCount = (kind: Step["kind"]) => isRank(kind) || kind === "top" || kind === "bottom"
+export function target(step: Step, period: string) {
+	return step.column === "period" ? period : step.column
+}
+export function canHighlight(step: Step) {
+	return (
+		!isRank(step.kind) && !isFilter(step.kind) && step.kind !== "off" && !(step.kind === "move" && step.value === 0)
+	)
+}
+
 export type Facet = "category" | "risk" | "family"
 export type Selection = string | string[]
 export function selected(value: Selection | null | undefined): string[] {
@@ -13,9 +25,6 @@ export function selected(value: Selection | null | undefined): string[] {
 export interface TableSearch {
 	mode?: "simple" | "pro" | undefined
 	family?: Selection | undefined
-	spark?: boolean | undefined
-	compact?: boolean | undefined
-	wide?: boolean | undefined
 	q?: string | undefined
 	risk?: Selection | undefined
 	floor?: number | undefined
@@ -25,7 +34,7 @@ export interface TableSearch {
 	period?: string | undefined
 	threshold?: number | undefined
 	columns?: string | undefined
-	rules?: Rules | undefined
+	steps?: Step[] | undefined
 	rank?: string | undefined
 	only?: boolean | undefined
 	chart?: boolean | undefined
@@ -33,18 +42,22 @@ export interface TableSearch {
 
 const text = (v: unknown) => (typeof v === "string" && v.length > 0 && v.length <= 128 ? v : undefined)
 
-function parseRules(raw: unknown) {
-	const rules: Rules = {}
-	if (raw && typeof raw === "object") {
-		for (const [key, r] of Object.entries(raw)) {
-			if (!/^[a-zA-Z0-9]{1,16}$/.test(key) || key === "constructor" || !r || typeof r !== "object") continue
-			const { kind, value } = r
-			if (typeof kind !== "string" || !Object.hasOwn(labels.rules, kind) || !Number.isFinite(value)) continue
-			if ((kind === "top" || kind === "bottom") && (!Number.isSafeInteger(value) || value < 1)) continue
-			rules[key] = { kind: kind as Rule["kind"], value }
-		}
-	}
-	return rules
+function parseStep(raw: unknown): Step[] {
+	if (!raw || typeof raw !== "object") return []
+	const { column, kind, value } = raw as Record<string, unknown>
+	if (
+		!text(column) ||
+		typeof column !== "string" ||
+		typeof value !== "number" ||
+		!Number.isFinite(value) ||
+		typeof kind !== "string"
+	)
+		return []
+	if (!["min", "max", "first", "last"].includes(kind) && !Object.hasOwn(labels.rules, kind)) return []
+	const action = kind as Step["kind"]
+	if (isCount(action) && (!Number.isSafeInteger(value) || value < 1)) return []
+	if (action === "move" && value < 0) return []
+	return [{ column, kind: action, value }]
 }
 
 export function validateTableSearch(raw: Record<string, unknown>): TableSearch {
@@ -61,7 +74,7 @@ export function validateTableSearch(raw: Record<string, unknown>): TableSearch {
 		} else if (text(v)) out[key] = text(v)
 	}
 	if (raw.mode === "simple" || raw.mode === "pro") out.mode = raw.mode
-	for (const key of ["compact", "spark", "wide"] as const) if (typeof raw[key] === "boolean") out[key] = raw[key]
+
 	if (typeof raw.q === "number") out.q = String(raw.q)
 	if (raw.dir === "asc" || raw.dir === "desc") out.dir = raw.dir
 	if (raw.only === true) out.only = true
@@ -70,8 +83,12 @@ export function validateTableSearch(raw: Record<string, unknown>): TableSearch {
 		const v = typeof raw[key] === "number" ? raw[key] : Number(text(raw[key]))
 		if (Number.isFinite(v) && (key === "floor" ? v > 0 : v >= 0 && v <= 10000)) out[key] = v
 	}
-	const rules = parseRules(raw.rules)
-	if (Object.keys(rules).length) out.rules = rules
+	if (Array.isArray(raw.steps)) out.steps = raw.steps.flatMap(parseStep)
+	else if (raw.rules && typeof raw.rules === "object") {
+		out.steps = Object.entries(raw.rules).flatMap(([column, r]) =>
+			r && typeof r === "object" ? parseStep({ ...r, column }) : [],
+		)
+	}
 	return out
 }
 
@@ -83,11 +100,11 @@ export interface ResolvedView {
 	transforms: {
 		filter: Pick<TableSearch, "q" | "risk" | "family" | "floor"> & { category: Selection | null }
 		rank: string | null
-		rules: Rules
+		steps: Step[]
 		only: boolean
 		sort: { id: string; desc: boolean }
 	}
-	output: { columns: string[]; chart: boolean; spark: boolean; compact: boolean; wide: boolean }
+	output: { columns: string[]; chart: boolean }
 }
 
 export function resolveView(config: TableConfig, search: TableSearch): ResolvedView {
@@ -102,10 +119,31 @@ export function resolveView(config: TableConfig, search: TableSearch): ResolvedV
 				: config.defaultSort
 	const types = selected(search.category).filter((value) => config.categories?.some((c) => c.value === value))
 	const category = config.categories ? (types.length > 1 ? types : (types[0] ?? "all")) : null
-	const defaults = pro ? fields(config).map((c) => c.id) : config.categories ? ["1y"] : ["price", "cap"]
-	const extra =
-		search.columns?.split(",") ?? (search.sort && valid(search.sort) ? [...defaults, search.sort] : defaults)
-	const columns = [...new Set([period, ...extra.filter(valid)])]
+	const threshold = search.threshold ?? config.defaultThreshold
+	const simple: Step = { kind: "move", column: "period", value: threshold }
+	const defaults: Step[] = config.categories
+		? [
+				{ kind: "min", column: "1y", value: 10 },
+				{ kind: "first", column: "mom", value: 5 },
+				{ kind: "above", column: "period", value: threshold },
+			]
+		: [
+				{ kind: "min", column: "cap", value: 1e8 },
+				{ kind: "first", column: "period", value: 5 },
+				{ kind: "above", column: "period", value: threshold },
+			]
+	const steps = pro
+		? (search.steps ?? defaults).filter((step) => {
+				const column = config.columns.find((c) => c.id === target(step, period))
+				return column && (step.kind !== "move" || column.format === "percent" || column.id === "mom")
+			})
+		: [simple]
+	const cutoff = steps.findLast((step) => isRank(step.kind))
+	const leading = cutoff ? target(cutoff, period) : period
+	const base = config.categories ? (pro ? ["3m", "1y", "risk"] : ["1y"]) : ["price", "cap"]
+	const extra = search.columns?.split(",") ?? base
+	const columns = [...new Set([leading, period, ...extra.filter(valid), ...steps.map((step) => target(step, period))])]
+	if (search.sort && valid(search.sort) && !search.columns && !columns.includes(search.sort)) columns.push(search.sort)
 	const rank =
 		search.rank === "period" ||
 		(search.rank && columns.includes(search.rank) && config.columns.some((c) => c.id === search.rank))
@@ -114,17 +152,7 @@ export function resolveView(config: TableConfig, search: TableSearch): ResolvedV
 	const sort =
 		search.sort && (search.sort === NAME_COLUMN || columns.includes(search.sort) || (search.sort === "rank" && rank))
 			? search.sort
-			: period
-	const rules: Rules = {
-		period: {
-			kind: search.threshold === 0 ? "off" : pro ? "above" : "move",
-			value: search.threshold ?? config.defaultThreshold,
-		},
-	}
-	for (const [id, rule] of Object.entries(search.rules ?? {})) {
-		if (id === "period" || (columns.includes(id) && id !== period && config.columns.some((c) => c.id === id)))
-			rules[id] = rule
-	}
+			: leading
 	return {
 		source: config.source,
 		pro,
@@ -134,16 +162,18 @@ export function resolveView(config: TableConfig, search: TableSearch): ResolvedV
 				? { category, q: search.q, risk: search.risk, family: search.family }
 				: { category, q: search.q, floor: search.floor },
 			rank,
-			rules,
-			only: search.only ?? false,
-			sort: { id: sort, desc: search.dir ? search.dir === "desc" : sort !== NAME_COLUMN },
+			steps,
+			only: Boolean(search.only && steps.some(canHighlight)),
+			sort: {
+				id: sort,
+				desc:
+					search.sort === sort && search.dir
+						? search.dir === "desc"
+						: sort === leading
+							? cutoff?.kind !== "last"
+							: sort !== NAME_COLUMN,
+			},
 		},
-		output: {
-			columns,
-			chart: search.chart ?? false,
-			spark: search.spark ?? pro,
-			compact: search.compact ?? pro,
-			wide: search.wide ?? pro,
-		},
+		output: { columns, chart: search.chart ?? false },
 	}
 }

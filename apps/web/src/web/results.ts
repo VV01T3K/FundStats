@@ -8,10 +8,11 @@ import {
 	useTable,
 } from "@tanstack/react-table"
 
-import { distribution, evaluate } from "./analysis.ts"
+import { distribution } from "./analysis.ts"
 import { filterRows } from "./filters.ts"
 import { labels as l } from "./labels.ts"
 import { NAME_COLUMN, type ResolvedView } from "./search.ts"
+import { shortlist } from "./shortlist.ts"
 import { fields, type NumericColumn, type TableConfig } from "./tables/types.ts"
 const features = tableFeatures({
 	rowSortingFeature,
@@ -25,12 +26,12 @@ export function useResults(config: TableConfig, view: ResolvedView, input: reado
 	const all = fields(config)
 	const visible = view.output.columns.map((id) => all.find((c) => c.id === id)!)
 	const selected = visible.filter((c) => c.format !== "text")
-	const stats = new Map(selected.map((c) => [c.id, distribution(rows, c)]))
+	const result = shortlist(config, view, rows)
 	const rankId = view.transforms.rank === "period" ? view.period : view.transforms.rank
 	const rank = selected.find((c) => c.id === rankId)
 	const numeric: NumericColumn[] = [...selected]
 	if (rank) {
-		const ranks = stats.get(rank.id)!.ranks
+		const ranks = distribution(rows, rank).ranks
 		const percentile: NumericColumn = {
 			id: "rank",
 			format: "number",
@@ -54,12 +55,8 @@ export function useResults(config: TableConfig, view: ResolvedView, input: reado
 		})),
 	]
 	function highlight(c: NumericColumn, row: SnapshotRow) {
-		const rule = view.transforms.rules[c.id === view.period ? "period" : c.id]
-		return c.id === "rank"
-			? false
-			: evaluate(c.value(row), rule, stats.get(c.id)!, c.id === "mom" ? "percent" : c.format)
+		return result.marks.get(row)?.get(c.id) ?? false
 	}
-	const shown = view.transforms.only ? rows.filter((row) => selected.some((c) => highlight(c, row) !== false)) : rows
-	const table = useTable({ features, columns, data: shown, state: { sorting: [view.transforms.sort] } })
-	return { visible, numeric, highlight, sorted: table.getRowModel().rows.map((row) => row.original) }
+	const table = useTable({ features, columns, data: result.rows, state: { sorting: [view.transforms.sort] } })
+	return { ...result, visible, numeric, highlight, sorted: table.getRowModel().rows.map((row) => row.original) }
 }

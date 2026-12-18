@@ -1,22 +1,18 @@
 import type { SnapshotRow } from "@fundstats/shared/api"
-import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { ArrowDown, ArrowUp, ChevronRight } from "lucide-react"
-import { useEffect, useRef } from "react"
+import { ArrowDown, ArrowUp, ChevronRight, Highlighter, ArrowUpRight, ScanLine } from "lucide-react"
+import { Fragment, useEffect, useRef } from "react"
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table"
 
-import { sparklinesQuery } from "../api.ts"
 import { risk, riskLabel } from "../filters.ts"
 import { formatCap, formatNumber, formatPercent, formatPrice, trendClass } from "../format.ts"
 import { labels as l } from "../labels.ts"
 import type { useResults } from "../results.ts"
-import { NAME_COLUMN } from "../search.ts"
+import { canHighlight, target, NAME_COLUMN } from "../search.ts"
 import { sourceParams } from "../sources.ts"
 import type { NumericColumn, Field } from "../tables/types.ts"
-import { ColumnMenu } from "./ColumnMenu.tsx"
 import type { Controls } from "./Controls.tsx"
-import { Sparkline } from "./Sparkline.tsx"
 import { Tip } from "./Tip.tsx"
 
 const formats = { number: formatNumber, price: formatPrice, cap: formatCap, percent: formatPercent }
@@ -69,7 +65,9 @@ export function DataTable({ results, cutoff, onSortChange, ...props }: Props) {
 	const { view, config } = props
 	const { visible, sorted } = results
 	const body = useRowNavigation(view.pro)
-	const { data: series } = useQuery({ ...sparklinesQuery(config.source), enabled: view.output.spark })
+	const boundary = results.stages[results.boundary]
+	const limit = sorted.length + results.outside.length
+	const highlighted = new Set(view.transforms.steps.filter(canHighlight).map((step) => target(step, view.period)))
 	const headers: Field[] = [
 		{ id: NAME_COLUMN, header: config.categories ? l.fund : l.coin, format: "text", value: (r) => r.name },
 		...visible,
@@ -86,25 +84,22 @@ export function DataTable({ results, cutoff, onSortChange, ...props }: Props) {
 								key={c.id}
 								aria-sort={sorted ? (view.transforms.sort.desc ? "descending" : "ascending") : "none"}
 							>
-								{view.pro ? (
-									<ColumnMenu {...props} column={c} sort={onSortChange} />
-								) : (
-									<button
-										type="button"
-										aria-label={l.sort + " " + c.header}
-										onClick={() => onSortChange(c.id, sorted ? !view.transforms.sort.desc : c.id !== NAME_COLUMN)}
-									>
-										{c.id === "cap" || c.id === "price" ? (
-											<>
-												<span className="wide-title">{c.header}</span>
-												<span className="narrow-title">{c.id === "cap" ? l.capShort : l.price}</span>
-											</>
-										) : (
-											c.header
-										)}
-										{sorted && (view.transforms.sort.desc ? <ArrowDown /> : <ArrowUp />)}
-									</button>
-								)}
+								<button
+									type="button"
+									aria-label={l.sort + " " + c.header}
+									onClick={() => onSortChange(c.id, sorted ? !view.transforms.sort.desc : c.id !== NAME_COLUMN)}
+								>
+									{highlighted.has(c.id) && <Highlighter className="marker" />}
+									{c.id === "cap" || c.id === "price" ? (
+										<>
+											<span className="wide-title">{c.header}</span>
+											<span className="narrow-title">{c.id === "cap" ? l.capShort : l.price}</span>
+										</>
+									) : (
+										c.header
+									)}
+									{sorted && (view.transforms.sort.desc ? <ArrowDown /> : <ArrowUp />)}
+								</button>
 								{c.description && <Tip title={c.header} text={c.description} />}
 							</TableHead>
 						)
@@ -113,84 +108,110 @@ export function DataTable({ results, cutoff, onSortChange, ...props }: Props) {
 				</TableRow>
 			</TableHeader>
 			<TableBody ref={body}>
-				{sorted.map((row, index) => {
+				{[...sorted, ...results.outside].map((row, index) => {
 					const category = config.categories?.find((c) => c.value === row.category)?.label ?? row.category
 					const level = risk(row)
 					return (
-						<TableRow key={row.instrumentId}>
-							<TableCell>
-								<Link
-									preload={false}
-									className="instrument"
-									to="/$kind/$source/$externalId"
-									params={{ ...sourceParams(config.source), externalId: row.externalId }}
-									search={true}
-								>
-									<div className="name-line">
-										{view.pro && <span className="position">{index + 1}</span>}
-										<strong>{row.name}</strong>
-										{view.output.spark && <Sparkline values={series?.get(row.externalId)} />}
-									</div>
-									{!view.pro && (
+						<Fragment key={row.instrumentId}>
+							{index === sorted.length && boundary && (
+								<TableRow className="cut">
+									<TableCell colSpan={headers.length + 1}>
+										<div>
+											<ScanLine />
+											<strong>{l.outside}</strong>
+											<span>
+												{l.next} {results.outside.length} {l.by} {boundary.column.header} · {l.outsideNote}
+											</span>
+											<button
+												type="button"
+												onClick={() =>
+													props.update({
+														steps: view.transforms.steps.map((s, i) =>
+															i === results.boundary ? { ...s, value: limit } : s,
+														),
+													})
+												}
+											>
+												{boundary.step.kind === "first" ? l.first : l.last} {limit} <ArrowUpRight />
+											</button>
+										</div>
+									</TableCell>
+								</TableRow>
+							)}
+							<TableRow className={index >= sorted.length ? "outside" : undefined}>
+								<TableCell>
+									<Link
+										preload={false}
+										className="instrument"
+										to="/$kind/$source/$externalId"
+										params={{ ...sourceParams(config.source), externalId: row.externalId }}
+										search={true}
+									>
+										<div className="name-line">
+											{view.pro && <span className="position">{index + 1}</span>}
+											<strong>{row.name}</strong>
+										</div>
 										<small>
 											{config.categories
-												? [category, level && riskLabel(level) + " " + l.riskSuffix].filter(Boolean).join(" · ")
+												? [category, !view.pro && level && riskLabel(level) + " " + l.riskSuffix]
+														.filter(Boolean)
+														.join(" · ")
 												: row.symbol}
 										</small>
-									)}
-									{config.categories && (!row.asOf || row.asOf < cutoff) && (
-										<small className="older">
-											{row.asOf ? l.older + " · " + row.asOf : l.missing + " · " + l.date}
-										</small>
-									)}
-								</Link>
-							</TableCell>
-							{visible.map((c) => {
-								if (c.format === "text")
+										{config.categories && (!row.asOf || row.asOf < cutoff) && (
+											<small className="older">
+												{row.asOf ? l.older + " · " + row.asOf : l.missing + " · " + l.date}
+											</small>
+										)}
+									</Link>
+								</TableCell>
+								{visible.map((c) => {
+									if (c.format === "text")
+										return (
+											<TableCell key={c.id} data-field={c.id}>
+												{(c.id === "category" ? category : c.value(row)) ?? "–"}
+											</TableCell>
+										)
+									const value = c.value(row)
+									const highlight = results.highlight(c, row)
+									const scale =
+										typeof highlight === "number"
+											? { backgroundColor: `color-mix(in srgb,var(--primary) ${6 + highlight * 24}%,transparent)` }
+											: undefined
 									return (
-										<TableCell key={c.id} data-field={c.id}>
-											{(c.id === "category" ? category : c.value(row)) ?? "–"}
+										<TableCell key={c.id} data-field={c.id} style={scale}>
+											<span
+												data-highlighted={highlight === true || undefined}
+												className={c.format === "percent" || c.id === "mom" ? trendClass(value) : undefined}
+											>
+												{value === null && c.format !== "risk" ? (
+													<span className="missing">{l.missing}</span>
+												) : (
+													display(row, c, value)
+												)}
+											</span>
 										</TableCell>
 									)
-								const value = c.value(row)
-								const highlight = results.highlight(c, row)
-								const scale =
-									typeof highlight === "number"
-										? { backgroundColor: `color-mix(in srgb,var(--primary) ${6 + highlight * 24}%,transparent)` }
-										: undefined
-								return (
-									<TableCell key={c.id} data-field={c.id} style={scale}>
-										<span
-											data-highlighted={highlight === true || undefined}
-											className={c.format === "percent" || c.id === "mom" ? trendClass(value) : undefined}
-										>
-											{value === null && c.format !== "risk" ? (
-												<span className="missing">{l.missing}</span>
-											) : (
-												display(row, c, value)
-											)}
-										</span>
-									</TableCell>
-								)
-							})}
-							<TableCell>
-								<Link
-									preload={false}
-									tabIndex={-1}
-									aria-label={l.detail + " · " + row.name}
-									to="/$kind/$source/$externalId"
-									params={{ ...sourceParams(config.source), externalId: row.externalId }}
-									search={true}
-								>
-									<ChevronRight aria-hidden="true" />
-								</Link>
-							</TableCell>
-						</TableRow>
+								})}
+								<TableCell>
+									<Link
+										preload={false}
+										tabIndex={-1}
+										aria-label={l.detail + " · " + row.name}
+										to="/$kind/$source/$externalId"
+										params={{ ...sourceParams(config.source), externalId: row.externalId }}
+										search={true}
+									>
+										<ChevronRight aria-hidden="true" />
+									</Link>
+								</TableCell>
+							</TableRow>
+						</Fragment>
 					)
 				})}
 				{!sorted.length && (
 					<TableRow>
-						<TableCell colSpan={headers.length + 1}>{l.empty}</TableCell>
+						<TableCell colSpan={headers.length + 1}>{view.pro ? l.noHits : l.empty}</TableCell>
 					</TableRow>
 				)}
 			</TableBody>

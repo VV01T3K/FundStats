@@ -28,26 +28,20 @@ export function useMode() {
 	return { mode, preferred, save, setPreferred: (pro: boolean) => save({ ...preferred, pro }) }
 }
 
-const options = ["spark", "compact", "wide", "columns"] as const
+function saveDisplay(display: string) {
+	document.cookie = "display=" + display + "; Max-Age=31536000; Path=/; SameSite=Lax"
+}
 export function useDisplay(source: SourceId) {
 	const { mode, preferred, save } = useMode()
 	const settings = new URLSearchParams(preferred.display)
-	const key = (name: string) => mode + "." + (name === "columns" ? source + "." : "") + name
-	const values = Object.fromEntries(
-		options.flatMap((option) => {
-			const value = settings.get(key(option))
-			return value === null ? [] : [[option, option === "columns" ? value : value === "true"]]
-		}),
-	)
+	const key = mode + "." + source + ".columns"
 	function remember(patch: TableSearch) {
-		for (const option of options) {
-			if (!(option in patch)) continue
-			if (patch[option] === undefined) settings.delete(key(option))
-			else settings.set(key(option), String(patch[option]))
-		}
+		const settings = new URLSearchParams(preferred.display)
+		if (patch.columns) settings.set(key, patch.columns)
+		else settings.delete(key)
 		const display = settings.toString()
-		document.cookie = "display=" + display + "; Max-Age=31536000; Path=/; SameSite=Lax"
+		saveDisplay(display)
 		save({ ...preferred, display })
 	}
-	return { defaults: { ...validateTableSearch(values), mode }, remember }
+	return { defaults: { ...validateTableSearch({ columns: settings.get(key) }), mode }, remember }
 }

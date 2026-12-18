@@ -7,7 +7,7 @@ import { type ReactNode, useState } from "react"
 import { family, risk, riskLabel } from "../filters.ts"
 import { formatCap } from "../format.ts"
 import { labels as l } from "../labels.ts"
-import { selected, type Facet, type ResolvedView, type Rule, type TableSearch } from "../search.ts"
+import { selected, type Facet, type ResolvedView, type TableSearch } from "../search.ts"
 import type { TableConfig } from "../tables/types.ts"
 
 export interface Controls {
@@ -114,7 +114,7 @@ export function MarketFloor({ view, update }: Controls) {
 	)
 }
 
-export function FacetList({ facet, config, view, rows, update }: Controls & { facet: Facet }) {
+function FacetList({ facet, config, view, rows, update }: Controls & { facet: Facet }) {
 	const [query, setQuery] = useState("")
 	const chosen = selected(view.transforms.filter[facet])
 	const counts = new Map<string, number>()
@@ -180,52 +180,5 @@ export function FacetPicker(props: Controls & { facet: Facet }) {
 			<strong>{name}</strong>
 			<FacetList {...props} />
 		</Popup>
-	)
-}
-export function ThresholdSlider({ config, view, update, target = "period" }: Controls & { target?: string }) {
-	const { stops } = config
-	const current = view.transforms.rules[target]
-	const kind =
-		current?.kind === "move" || (current?.kind === "off" && target === "period" && !view.pro) ? "move" : "above"
-	const value = current?.kind === "move" || current?.kind === "above" ? current.value : 0
-	const caption = kind === "move" ? l.movement : l.above
-	const index = stops.reduce(
-		(nearest, n, i) => (Math.abs(n - value) < Math.abs(stops[nearest]! - value) ? i : nearest),
-		0,
-	)
-	function set(n: number) {
-		const rule: Rule = { kind: n ? kind : "off", value: n }
-		update({ rules: { ...view.transforms.rules, [target]: rule } })
-	}
-	return (
-		<div className="threshold">
-			<div>
-				{caption} <strong>{value ? (kind === "move" ? "±" : "") + value + "%" : l.off}</strong>
-			</div>
-			<div className="track">
-				<div aria-hidden="true" className="ticks">
-					{stops.map((n, i) => (
-						<i key={n} data-lit={i <= index && index > 0} />
-					))}
-				</div>
-				<input
-					type="range"
-					min={0}
-					max={stops.length - 1}
-					aria-label={caption}
-					aria-valuetext={value ? value + "%" : l.off}
-					value={index}
-					style={{ backgroundSize: (index / (stops.length - 1)) * 100 + "% 4px, 100% 4px" }}
-					onChange={(e) => set(stops[e.target.valueAsNumber]!)}
-				/>
-			</div>
-			<div className="stops">
-				{stops.map((n) => (
-					<button type="button" key={n} aria-pressed={value === n} onClick={() => set(n)}>
-						{n || l.off}
-					</button>
-				))}
-			</div>
-		</div>
 	)
 }

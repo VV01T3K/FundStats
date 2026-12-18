@@ -1,7 +1,7 @@
 import { SOURCES } from "@fundstats/shared/sources"
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import { SlidersHorizontal, X } from "lucide-react"
+import { Settings2 } from "lucide-react"
 import { useState } from "react"
 
 import { distribution, valuationCutoff, summary } from "#/web/analysis.ts"
@@ -16,9 +16,8 @@ import { csv } from "#/web/csv.ts"
 import { formatPercent } from "#/web/format.ts"
 import { labels as l } from "#/web/labels.ts"
 import { useDisplay } from "#/web/mode.ts"
-import { setPref } from "#/web/prefs.ts"
 import { useResults } from "#/web/results.ts"
-import { resolveView, type TableSearch } from "#/web/search.ts"
+import { canHighlight, resolveView, type TableSearch } from "#/web/search.ts"
 import { getTable } from "#/web/tables/index.ts"
 
 export const Route = createFileRoute("/$kind/$source/")({ component: SourceTablePage })
@@ -34,22 +33,17 @@ function SourceTablePage() {
 	const view = resolveView(config, { ...defaults, ...search })
 	const [open, setOpen] = useState(false)
 	const results = useResults(config, view, data.rows)
-	const period = results.numeric[0]!
+	const period = results.numeric.find((c) => c.id === view.period)!
 	const { values } = distribution(results.sorted, period)
 	const totals = summary(values)
 	function changePeriod(id: string) {
-		const rules = { ...view.transforms.rules }
-		delete rules[id]
 		update({
 			period: id,
-			sort: id,
-			dir: "desc",
-			columns: [id, ...view.output.columns.slice(view.pro ? 0 : 1).filter((k) => k !== id)].join(","),
-			rules,
+			sort: undefined,
+			dir: undefined,
 			rank: view.transforms.rank === id ? "period" : (view.transforms.rank ?? undefined),
 		})
 	}
-
 	const update = (patch: Partial<TableSearch>) =>
 		navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true, resetScroll: false })
 	const sortBy = (sort: string, desc: boolean) =>
@@ -60,12 +54,7 @@ function SourceTablePage() {
 		})
 	const controls = { config, view, update, remember, rows: data.rows }
 	return (
-		<section
-			className={open ? "studio expanded" : "studio"}
-			data-pro={view.pro}
-			data-wide={view.output.wide}
-			data-compact={view.output.compact}
-		>
+		<section className={open ? "studio expanded" : "studio"} data-pro={view.pro}>
 			<div className="heading">
 				<div>
 					<h1>
@@ -80,55 +69,60 @@ function SourceTablePage() {
 						aria-expanded={open}
 						aria-controls="settings"
 						onClick={() => {
-							setPref("learned", true)
 							setOpen(!open)
 						}}
-						className="control primary"
+						className="control customize"
+						aria-label={l.customize}
 					>
-						<SlidersHorizontal />
-						{l.customize}
+						<Settings2 />
+						<span>{l.customize}</span>
 					</button>
 				</div>
-			</div>
-			<div className="hint">
-				<span>{l.hint}</span>
-				<button aria-label={l.dismiss} type="button" onClick={() => setPref("learned", true)}>
-					<X />
-				</button>
 			</div>
 			<div className="work">
 				{open && (
 					<Settings
 						key={source}
 						{...controls}
-						changePeriod={changePeriod}
 						close={() => setOpen(false)}
 						reset={() => {
 							setOpen(false)
-							remember({ columns: undefined, spark: undefined, compact: undefined, wide: undefined })
+							remember({ columns: undefined })
 							navigate({ search: { mode: defaults.mode }, replace: true })
 						}}
 					/>
 				)}
 				<div className="sheet">
 					<div className="toolbar">
-						<Toolbar {...controls} changePeriod={changePeriod} total={results.sorted.length} />
-						{totals && (
-							<div className="summary">
-								<span>{period.header}</span>
-								<span>
-									{l.median} <strong>{formatPercent(totals.median)}</strong>
-								</span>
-								<span>
-									<strong>{Math.round(totals.gained * 100)}%</strong> {l.gained}
-								</span>
-								{values.length !== results.sorted.length && (
+						<Toolbar stages={results.stages} {...controls} changePeriod={changePeriod} total={results.sorted.length} />
+						<div className="summary">
+							{totals && (
+								<>
+									<span>{period.header}</span>
 									<span>
-										{l.missing} {results.sorted.length - values.length}
+										{l.median} <strong>{formatPercent(totals.median)}</strong>
 									</span>
-								)}
-							</div>
-						)}
+									<span>
+										<strong>{Math.round(totals.gained * 100)}%</strong> {l.gained}
+									</span>
+									{values.length !== results.sorted.length && (
+										<span>
+											{l.missing} {results.sorted.length - values.length}
+										</span>
+									)}
+								</>
+							)}
+							{view.transforms.steps.some(canHighlight) && (
+								<label className="only">
+									<input
+										type="checkbox"
+										checked={view.transforms.only}
+										onChange={(e) => update({ only: e.target.checked || undefined })}
+									/>
+									{l.only}
+								</label>
+							)}
+						</div>
 					</div>
 					{view.output.chart && <Distribution values={values} period={period.header} />}
 					<DataTable cutoff={valuationCutoff(data.rows)} {...controls} results={results} onSortChange={sortBy} />
