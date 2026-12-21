@@ -1,20 +1,44 @@
 /** The HTTP API against a real Postgres (see @fundstats/db/test/postgres.ts), on data written by hand. */
 import { assert, layer } from "@effect/vitest"
+import { DataEvents } from "@fundstats/db/DataEvents"
 import type { NormalizedRow } from "@fundstats/db/RunStore"
 import { RunStore } from "@fundstats/db/RunStore"
 import { Store } from "@fundstats/db/Store"
-import { capturedAt, reset, startRun, TestStorage, writer } from "@fundstats/db/test/support"
+import {
+	capturedAt,
+	dbConfigOn,
+	reset,
+	startRun,
+	testDatabaseUrl,
+	TestStorage,
+	writer,
+} from "@fundstats/db/test/support"
+import { FundStatsApi } from "@fundstats/shared/api"
+import * as Clock from "effect/Clock"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import { HttpRouter, HttpServer } from "effect/http"
+import { HttpApiTest } from "effect/http-api"
 import * as Layer from "effect/Layer"
+import * as Stream from "effect/Stream"
 import { TestClock } from "effect/testing"
 
+import { ApiHandlers } from "#/server/api/handlers.ts"
 import { ApiRoutesLayer } from "#/server/runtime.ts"
 
-const ApiTest = Layer.mergeAll(TestStorage, HttpServer.layerServices)
+const ApiTest = Layer.mergeAll(
+	TestStorage,
+	DataEvents.layer.pipe(Layer.provide(dbConfigOn(testDatabaseUrl))),
+	HttpServer.layerServices,
+)
 
-const instrument = (externalId: string, asOf: string | null, metrics: Record<string, number>): NormalizedRow => ({
+const instrument = (
+	externalId: string,
+	asOf: string | null,
+	metrics: Record<string, number>,
+	value: number | null = 1,
+): NormalizedRow => ({
 	externalId,
 	name: externalId,
 	symbol: null,
@@ -22,15 +46,15 @@ const instrument = (externalId: string, asOf: string | null, metrics: Record<str
 	currency: "PLN",
 	metadata: {},
 	asOf,
-	value: 1,
+	value,
 	metrics,
 })
 
 /** Records one successful run of `source` with `rows`, the way the collector does. */
-const collected = (source: string, rows: ReadonlyArray<NormalizedRow>) =>
+const collected = (source: string, rows: ReadonlyArray<NormalizedRow>, at?: string) =>
 	Effect.gen(function* () {
 		const runId = yield* startRun(source, "test")
-		yield* (yield* writer).persist({ source, runId, capturedAt: capturedAt(), rows })
+		yield* (yield* writer).persist({ source, runId, capturedAt: capturedAt(at), rows })
 	})
 
 layer(ApiTest)("HTTP API", (it) => {
@@ -134,4 +158,81 @@ layer(ApiTest)("HTTP API", (it) => {
 			assert.isTrue((yield* call("/api/health")).json.collectorEnabled)
 		}),
 	)
+
+	it.effect("streams periodic heartbeats across the 10-second Bun idle limit", () =>
+		Effect.gen(function* () {
+			const client = yield* HttpApiTest.groups(FundStatsApi, ["sources"]).pipe(Effect.provide(ApiHandlers))
+			const response = yield* client.sources.events({ responseMode: "response-only" })
+			const start = yield* Clock.currentTimeMillis
+			const decoder = new TextDecoder()
+			const reader = yield* response.stream.pipe(
+				Stream.take(3),
+				Stream.mapEffect((chunk) =>
+					Effect.map(Clock.currentTimeMillis, (now) => ({ after: now - start, text: decoder.decode(chunk) })),
+				),
+				Stream.runCollect,
+				Effect.forkChild,
+			)
+			yield* TestClock.adjust("15 seconds")
+			assert.deepStrictEqual(
+				yield* Fiber.join(reader),
+				[5000, 10000, 15000].map((after) => ({ after, text: ": keepalive\n\n" })),
+			)
+		}),
+	)
+	it.effect("streams an event naming the source each time a run is stored", () =>
+		Effect.gen(function* () {
+			yield* reset
+			const { handler, dispose } = HttpRouter.toWebHandler(ApiRoutesLayer.pipe(Layer.provide(ApiTest)), {
+				disableLogger: true,
+			})
+			const response = yield* Effect.promise(() => handler(new Request("http://test/api/v1/events")))
+			assert.strictEqual(response.status, 200)
+			assert.include(response.headers.get("content-type"), "text/event-stream")
+			const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
+
+			yield* collected("coingecko", [instrument("btc", null, {}, 1)])
+
+			let text = ""
+			while (!text.includes("\n\n")) {
+				const { value, done } = yield* Effect.promise(() => reader.read())
+				if (done) break
+				text += value
+			}
+			assert.include(text, 'data: {"source":"coingecko"}')
+			// Cancelling the body closes the stream, which unsubscribes it.
+			yield* Effect.promise(() => reader.cancel())
+			yield* Effect.promise(dispose)
+		}),
+	)
+	it("searches every source's listed instruments by name or ticker, exact tickers first", () =>
+		Effect.gen(function* () {
+			yield* reset
+			const named = (externalId: string, name: string, symbol: string | null) => ({
+				...instrument(externalId, null, {}),
+				name,
+				symbol,
+			})
+			yield* collected("coingecko", [named("cbbtc", "Coinbase Wrapped BTC", "CBBTC"), named("btc", "Bitcoin", "BTC")])
+			yield* collected("mbank", [named("1", "Złoty Obligacji 50%", "0001")])
+			yield* collected("coinpaprika", [named("gone", "Old BTC", "OBTC")])
+			yield* collected("coinpaprika", [named("eth", "Ethereum", "ETH")])
+
+			const btc = yield* call("/api/v1/search?q=btc")
+			assert.strictEqual(btc.status, 200)
+			// Exact ticker first; an instrument the source no longer lists is not found.
+			assert.deepStrictEqual(
+				btc.json.hits.map((hit: { externalId: string }) => hit.externalId),
+				["btc", "cbbtc"],
+			)
+			// Every word must match, Polish letters fold, and % is a literal character.
+			const zloty = yield* call("/api/v1/search?q=zloty%20obligacji")
+			assert.deepStrictEqual(
+				zloty.json.hits.map((hit: { source: string }) => hit.source),
+				["mbank"],
+			)
+			assert.strictEqual((yield* call("/api/v1/search?q=50%25")).json.hits.length, 1)
+			assert.strictEqual((yield* call("/api/v1/search?q=5_%25")).json.hits.length, 0)
+			assert.strictEqual((yield* call("/api/v1/search?q=")).status, 400)
+		}))
 })
