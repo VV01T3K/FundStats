@@ -266,6 +266,14 @@ export function ColumnMenu(props: Props) {
 				<Popover.Content
 					aria-label={label}
 					side="right"
+					sticky="always"
+					onOpenAutoFocus={(event) => {
+						// Focus the panel without opening the heading's help tooltip.
+						if (event.target instanceof HTMLElement) {
+							event.preventDefault()
+							event.target.focus({ preventScroll: true })
+						}
+					}}
 					align="center"
 					sideOffset={7}
 					collisionPadding={10}
