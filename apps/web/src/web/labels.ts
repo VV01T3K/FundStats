@@ -33,6 +33,8 @@ export const labels = {
 	reverse: "Z to A",
 	resetColumn: "Reset column",
 	menu: "Sort and filter",
+	filtered: "Filtered",
+	removeFilter: "Remove filter",
 	highlight: "Highlight",
 	invalidRange: "Minimum must be no greater than maximum.",
 	noneSelected: "No values selected",

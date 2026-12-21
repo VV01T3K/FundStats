@@ -253,7 +253,7 @@ export function ColumnMenu(props: Props) {
 	const [open, setOpen] = useState(false)
 	const filtered = activeFilters(props).some((item) => item.id === column.id)
 	const sorted = view.transforms.sort.id === column.id
-	const label = l.menu + " · " + column.header
+	const label = l.menu + " · " + column.header + (filtered ? " · " + l.filtered : "")
 	return (
 		<Popover.Root open={open} onOpenChange={setOpen}>
 			<Popover.Trigger asChild>

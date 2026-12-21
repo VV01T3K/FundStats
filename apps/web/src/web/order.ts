@@ -4,11 +4,15 @@ export type Locks = Record<string, number>
 
 function withLocks(ids: string[], locks: Locks) {
 	const pinned = new Map<number, string>()
-	for (const [id, position] of Object.entries(locks).sort((a, b) => a[1] - b[1])) {
-		if (!ids.includes(id)) continue
-		let slot = Math.min(position, ids.length - 1)
-		while (pinned.has(slot)) slot = slot === 0 ? ids.length - 1 : slot - 1
+	const visible = Object.entries(locks)
+		.filter(([id]) => ids.includes(id))
+		.sort((a, b) => a[1] - b[1])
+	let next = 0
+	for (const [index, [id, position]] of visible.entries()) {
+		const remaining = visible.length - index
+		const slot = Math.max(next, Math.min(position, ids.length - remaining))
 		pinned.set(slot, id)
+		next = slot + 1
 	}
 	const free = ids.filter((id) => !Object.hasOwn(locks, id))
 	return ids.map((_, i) => pinned.get(i) ?? free.shift()!)

@@ -10,7 +10,22 @@ Leave room for user-defined indexes, aggregates and indicators, custom charts, i
 
 ## Studio
 
-The initial scope includes configurable columns, a shared period, per-column highlighting, percentile ranks, a distribution chart, share links and CSV. Prioritize exploration within a dataset over row comparison. Leave Polish localization, watchlists, saved views and the custom indicator pipeline for future work.
+The initial scope includes configurable columns, a shared period, per-column highlighting, percentile ranks, a distribution chart, share links and CSV. Prioritize exploration within a dataset over row comparison. The browser saves the latest Simple and Pro view for each provider. Configuration files include these views, controls, column positions, locks and preferences. Named collections of views, Polish localization, watchlists and the custom indicator pipeline remain future work.
+
+The full workspace lives in local storage. Each provider also receives its own two view cookies so a direct visit can render the saved table on the server. If a view exceeds the cookie budget, the browser loads it from local storage before showing the table. An explicit link takes precedence over saved settings.
+
+## Screenshots
+
+The examples use illustrative local data.
+
+| Feature      | Desktop                                       | Phone                                                |
+| ------------ | --------------------------------------------- | ---------------------------------------------------- |
+| Simple       | [Funds](screenshots/funds.png)                | [Funds](screenshots/fundphone.png)                   |
+| Pro          | [Shortlist](screenshots/pro.png)              | [Shortlist](screenshots/phone-pro.png)               |
+| Column menu  | [Range and highlight](screenshots/column.png) | [Range and highlight](screenshots/column-mobile.png) |
+| Column order | [Position locks](screenshots/settings.png)    | [Position locks](screenshots/order-mobile.png)       |
+
+Other examples show [adding a control](screenshots/menu.png), [drag preferences](screenshots/options.png), [sort icon alternatives](screenshots/sort-options.png), [the sidebar](screenshots/sidebar.png), [price history](screenshots/night.png) and [crypto](screenshots/crypto.png).
 
 ## Data preparation
 

@@ -38,7 +38,7 @@ function useRowNavigation(enabled: boolean) {
 				event.ctrlKey ||
 				event.altKey ||
 				!(target instanceof HTMLElement) ||
-				target.closest('input,textarea,[role="dialog"],[contenteditable]')
+				(target !== document.body && !target.matches(".instrument"))
 			)
 				return
 			const arrow = key === "ArrowDown" || key === "ArrowUp"

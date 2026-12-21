@@ -89,6 +89,21 @@ function SearchField({ view, update, config }: Controls) {
 	)
 }
 
+export function PeriodPicker({
+	config,
+	view,
+	changePeriod,
+}: Pick<Controls, "config" | "view"> & { changePeriod: (id: string) => void }) {
+	return (
+		<Choice
+			label={l.period}
+			items={config.columns.filter((c) => c.format === "percent")}
+			value={view.period}
+			change={changePeriod}
+		/>
+	)
+}
+
 export function Toolbar({
 	changePeriod,
 	stages,
@@ -105,14 +120,7 @@ export function Toolbar({
 	const { filter } = view.transforms
 	const { setPreferred } = useMode()
 	const categories = selected(filter.category)
-	const period = (
-		<Choice
-			label={l.period}
-			items={config.columns.filter((c) => c.format === "percent")}
-			value={view.period}
-			change={changePeriod}
-		/>
-	)
+	const period = <PeriodPicker config={config} view={view} changePeriod={changePeriod} />
 	const stage = stages[0]
 	const blocked = stages.find((s) => !s.count && (isRank(s.step.kind) || isFilter(s.step.kind)))
 	const clearFilters = () =>

@@ -5,7 +5,7 @@ import * as Duration from "effect/Duration"
 
 import { isStale } from "#/server/api/handlers.ts"
 import { distribution, evaluate, summary, valuationCutoff } from "#/web/analysis.ts"
-import { readConfiguration, type Configuration } from "#/web/configuration.ts"
+import { readConfiguration, readViews, parseViews, withView, type Configuration } from "#/web/configuration.ts"
 import { csv } from "#/web/csv.ts"
 import { filterRows } from "#/web/filters.ts"
 import { formatPercent, isHighlighted, metricFormat } from "#/web/format.ts"
@@ -49,6 +49,61 @@ describe("staleness", () => {
 })
 
 describe("table view search params", () => {
+	it("keeps locked columns in relative order when their old positions are past the end", () => {
+		const view = resolveView(TABLES.mbank, { columns: "1m,3m,1y,risk", locks: { "1y": 5, "3m": 4, risk: 7 } })
+		assert.deepStrictEqual(view.output.order, ["1m", "3m", "1y", "risk"])
+	})
+	it("recovers each saved view independently when an identifier changes", () => {
+		const views = readViews({
+			"simple.mbank": {
+				mode: "simple",
+				period: "bogus",
+				columns: "1y,bogus",
+				locks: { bogus: 1, "1y": 0 },
+				order: "bogus,1y",
+				ranges: { bogus: { min: 1 } },
+			},
+			"pro.mbank": {
+				mode: "pro",
+				steps: [
+					{ column: "renamed", kind: "min", value: 5 },
+					{ column: "mom", kind: "above", value: 1 },
+				],
+			},
+			"simple.coingecko": { mode: "simple", period: "7d", columns: "price,cap" },
+			"pro.coinpaprika": null,
+		})
+		assert.deepStrictEqual(views, {
+			"simple.mbank": { mode: "simple", columns: "1y", locks: { "1y": 0 }, order: "1y" },
+			"pro.mbank": { mode: "pro", steps: [{ column: "mom", kind: "above", value: 1 }] },
+			"simple.coingecko": { mode: "simple", period: "7d", columns: "price,cap" },
+		})
+		assert.deepStrictEqual(parseViews("{"), {})
+		assert.deepStrictEqual(parseViews("null"), {})
+		assert.deepStrictEqual(parseViews(JSON.stringify(views)), views)
+	})
+	it("normalizes the URL for both saving and exporting across providers", () => {
+		const views = withView({}, "mbank", "simple", { period: "bogus", columns: "1y,bogus" })
+		assert.deepStrictEqual(views["simple.mbank"], { mode: "simple", columns: "1y" })
+		const file: Configuration = {
+			version: 1,
+			source: "coingecko",
+			mode: "simple",
+			preferences: { sidebar: false, learned: false, dark: false, pro: false, drag: true },
+			views: withView(views, "coingecko", "simple", {
+				period: "1m",
+				rank: "mom",
+				sort: "mom",
+				dir: "asc",
+				steps: [{ column: "mom", kind: "above", value: 1 }],
+			}),
+		}
+		assert.deepStrictEqual(file.views["simple.coingecko"], { mode: "simple", steps: [] })
+		assert.deepStrictEqual(readConfiguration(JSON.parse(JSON.stringify(file))), file)
+	})
+	it("only accepts ordered steps for highlights", () => {
+		assert.deepStrictEqual(validateTableSearch({ rules: { "1m": { kind: "move", value: 1 } } }), {})
+	})
 	it("inserts new columns in default order and reorders only unlocked slots", () => {
 		const config = { columns: "risk,1y,3m,mom", mode: "simple", locks: { "3m": 1 } } as const
 		const { order, locks } = resolveView(TABLES.mbank, config).output
@@ -198,11 +253,11 @@ describe("source filters", () => {
 				chart: true,
 				only: true,
 				rank: "price",
-				rules: {
-					price: { kind: "scale", value: 0 },
-					mom: { kind: "above", value: 5 },
-					period: { kind: "top", value: -1 },
-				},
+				steps: [
+					{ column: "price", kind: "scale", value: 0 },
+					{ column: "mom", kind: "above", value: 5 },
+					{ column: "period", kind: "top", value: -1 },
+				],
 			}),
 		)
 		assert.deepStrictEqual(view.output.columns, ["7d", "price"])

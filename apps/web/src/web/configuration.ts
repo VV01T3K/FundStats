@@ -3,7 +3,7 @@ import * as Equal from "effect/Equal"
 
 import { validateTableSearch, type TableSearch } from "./search.ts"
 import { getTable } from "./tables/index.ts"
-import { fields } from "./tables/types.ts"
+import { fields, isSigned } from "./tables/types.ts"
 
 type Mode = NonNullable<TableSearch["mode"]>
 export type Views = Partial<Record<`${Mode}.${SourceId}`, TableSearch>>
@@ -19,31 +19,66 @@ function record(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
-export function readViews(value: unknown): Views | undefined {
-	if (!record(value)) return
+function normalize(source: SourceId, mode: Mode, raw: Record<string, unknown>) {
+	const search = validateTableSearch({ ...raw, mode })
+	const config = getTable(source)
+	const ids = new Set(fields(config).map((c) => c.id))
+	const measures = new Map(config.columns.map((c) => [c.id, c]))
+	if (search.period && measures.get(search.period)?.format !== "percent") delete search.period
+	if (search.rank && search.rank !== "period" && !measures.has(search.rank)) delete search.rank
+	if (search.sort && search.sort !== "name" && search.sort !== "rank" && !ids.has(search.sort)) {
+		delete search.sort
+		delete search.dir
+	}
+	for (const field of ["columns", "order"] as const) {
+		const value = search[field]
+		if (!value) continue
+		const valid = value.split(",").filter((id) => ids.has(id) || (field === "order" && id === "rank"))
+		if (valid.length) search[field] = [...new Set(valid)].join(",")
+		else delete search[field]
+	}
+	for (const field of ["locks", "ranges"] as const) {
+		const value = search[field]
+		if (!value) continue
+		for (const id of Object.keys(value)) {
+			if (id !== "rank" && !(field === "locks" ? ids : measures).has(id)) delete value[id]
+		}
+		if (!Object.keys(value).length) delete search[field]
+	}
+	if (search.steps)
+		search.steps = search.steps.filter((step) => {
+			if (step.column === "period") return true
+			const column = measures.get(step.column)
+			return column && (step.kind !== "move" || isSigned(column))
+		})
+	return search
+}
+
+export function withView(views: Views, source: SourceId, mode: Mode, search: TableSearch): Views {
+	return { ...views, [`${mode}.${source}`]: normalize(source, mode, { ...search }) }
+}
+
+export function readViews(value: unknown): Views {
 	const views: Views = {}
+	if (!record(value)) return views
 	for (const source of SOURCE_IDS) {
-		const config = getTable(source)
-		const ids = fields(config).map((c) => c.id)
 		for (const mode of ["simple", "pro"] as const) {
 			const key = `${mode}.${source}` as const
-			if (!Object.hasOwn(value, key)) continue
 			const raw = value[key]
-			if (!record(raw)) return
-			const search = validateTableSearch(raw)
-			if (!Equal.equals(raw, search) || search.mode !== mode) return
-			if (search.columns?.split(",").some((id) => !ids.includes(id))) return
-			if (search.order?.split(",").some((id) => id !== "rank" && !ids.includes(id))) return
-			if (Object.keys(search.locks ?? {}).some((id) => id !== "rank" && !ids.includes(id))) return
-			if (Object.keys(search.ranges ?? {}).some((id) => id !== "rank" && !config.columns.some((c) => c.id === id)))
-				return
-			if (search.period && !config.columns.some((c) => c.format === "percent" && c.id === search.period)) return
-			if (search.steps?.some((step) => step.column !== "period" && !config.columns.some((c) => c.id === step.column)))
-				return
-			views[key] = search
+			if (record(raw) && raw.mode === mode) views[key] = normalize(source, mode, raw)
 		}
 	}
-	return Object.keys(views).length === Object.keys(value).length ? views : undefined
+	return views
+}
+
+export function parseViews(text: string): Views {
+	let raw: unknown
+	try {
+		raw = JSON.parse(text)
+	} catch {
+		return {}
+	}
+	return readViews(raw)
 }
 
 export function readConfiguration(raw: unknown): Configuration | undefined {
@@ -60,6 +95,6 @@ export function readConfiguration(raw: unknown): Configuration | undefined {
 	)
 		return
 	const views = readViews(raw.views)
-	if (!views?.[`${mode}.${source}`]) return
+	if (!views[`${mode}.${source}`] || !Equal.equals(raw.views, views)) return
 	return { version: 1, source, mode, preferences: { dark, sidebar, learned, pro, drag }, views }
 }

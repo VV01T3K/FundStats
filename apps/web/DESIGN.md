@@ -6,7 +6,7 @@ Pro lets people compose a sequence of live controls. Its starting example for fu
 
 ## Structure
 
-- Source order and the landing source come from one list. The default navigation uses top tabs. Wider screens can use a sidebar with space for saved views and a watchlist in the future.
+- Source order and the landing source come from one list. The default navigation uses top tabs. Wider screens can use a sidebar with space for named collections of views and a watchlist in the future.
 - The title, collection time, export and Customize actions stay together. Customize holds less frequent choices such as columns, percentile rank and the returns chart.
 - Pro controls live on the main screen. Add, remove, drag or use the handle menu to move one. The action and measure open menus. Sliders have labelled stops and the current value opens an exact input. Each control shows its effect on the rows it received.
 - A view describes the source, initial filters, ordered steps, sort, output columns and chart. Share links restore the view against the latest data. CSV captures only the current results in order.
@@ -16,7 +16,7 @@ Pro lets people compose a sequence of live controls. Its starting example for fu
 
 Use locally hosted DM Sans with tabular figures, a 15px table, 13px secondary text, 32px desktop titles and 24px phone titles. Keep names left aligned and signed changes right aligned. Use a white canvas and lavender controls, dark ink, purple active controls and semantic green and red for changes. Amber marks matching cells while preserving their signs. A purple colour scale conveys relative position without implying that higher is better. Night mode reverses the surfaces and lifts text contrast.
 
-Use 8px control corners and 12px panel corners. Give names room to wrap. When measurements exceed the available width, page through columns alongside the same instrument names. Keep the active sort visible. Paging never limits exports or changes the shortlist. Explain terms at the point of use, with keyboard and touch access. Respect reduced motion. The preference cookie remembers navigation, theme, mode, the dismissed hint and whether header dragging is enabled. Local storage holds each provider’s Simple and Pro views. Configuration exports bundle those views and preferences in one versioned file.
+Use 8px control corners and 12px panel corners. Give names room to wrap. When measurements exceed the available width, page through columns alongside the same instrument names. Keep the active sort visible. Paging never limits exports or changes the shortlist. Explain terms at the point of use, with keyboard and touch access. Respect reduced motion. The preference cookie remembers navigation, theme, mode, the dismissed hint and whether header dragging is enabled. Local storage holds each provider’s Simple and Pro views. Path-scoped cookies let the server render the current provider’s settings on a direct visit. Configuration exports bundle those views and preferences in one versioned file.
 
 ## Table interactions
 

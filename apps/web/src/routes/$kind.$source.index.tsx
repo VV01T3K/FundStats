@@ -10,7 +10,7 @@ import { ExportMenu } from "#/web/components/ExportMenu.tsx"
 import { Settings } from "#/web/components/Settings.tsx"
 import { SourceStatusBar } from "#/web/components/SourceStatusBar.tsx"
 import { TableJumps } from "#/web/components/TableJumps.tsx"
-import { Toolbar } from "#/web/components/Toolbar.tsx"
+import { Toolbar, PeriodPicker } from "#/web/components/Toolbar.tsx"
 import { csv } from "#/web/csv.ts"
 import { formatPercent } from "#/web/format.ts"
 import { labels as l } from "#/web/labels.ts"
@@ -92,7 +92,7 @@ function SourceTablePage() {
 						<div className="summary">
 							{totals && (
 								<>
-									<span>{period.header}</span>
+									<PeriodPicker config={config} view={view} changePeriod={changePeriod} />
 									<span>
 										{l.median} <strong>{formatPercent(totals.median)}</strong>
 									</span>

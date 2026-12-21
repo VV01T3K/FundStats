@@ -107,11 +107,6 @@ export function validateTableSearch(raw: Record<string, unknown>): TableSearch {
 		if (Number.isFinite(v) && (key === "floor" ? v > 0 : v >= 0 && v <= 10000)) out[key] = v
 	}
 	if (Array.isArray(raw.steps)) out.steps = raw.steps.flatMap(parseStep)
-	else if (raw.rules && typeof raw.rules === "object") {
-		out.steps = Object.entries(raw.rules).flatMap(([column, r]) =>
-			r && typeof r === "object" ? parseStep({ ...r, column }) : [],
-		)
-	}
 	return out
 }
 

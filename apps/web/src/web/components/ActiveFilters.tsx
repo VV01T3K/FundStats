@@ -48,7 +48,12 @@ export function ActiveFilters({
 	return (
 		<div className="active-filters">
 			{items.map(({ id, name, value, clear }) => (
-				<button type="button" key={id + value} onClick={() => props.update(clear)}>
+				<button
+					type="button"
+					key={id + value}
+					aria-label={l.removeFilter + " " + name + ": " + value}
+					onClick={() => props.update(clear)}
+				>
 					{name}: {value}
 					<X />
 				</button>

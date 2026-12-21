@@ -14,13 +14,17 @@ import {
 	writer,
 } from "@fundstats/db/test/support"
 import { FundStatsApi } from "@fundstats/shared/api"
+import * as Clock from "effect/Clock"
 import * as DateTime from "effect/DateTime"
-import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import { HttpRouter, HttpServer } from "effect/http"
+import { HttpApiTest } from "effect/http-api"
 import * as Layer from "effect/Layer"
+import * as Stream from "effect/Stream"
 import { TestClock } from "effect/testing"
 
+import { ApiHandlers } from "#/server/api/handlers.ts"
 import { ApiRoutesLayer } from "#/server/runtime.ts"
 
 const ApiTest = Layer.mergeAll(
@@ -155,11 +159,25 @@ layer(ApiTest)("HTTP API", (it) => {
 		}),
 	)
 
-	it.effect("sends a heartbeat before Bun closes an idle event stream", () =>
-		Effect.sync(() => {
-			const [schema] = FundStatsApi.groups.sources.endpoints.events.success
-			assert(schema && "keepAlive" in schema && Duration.isDuration(schema.keepAlive))
-			assert.isBelow(Duration.toMillis(schema.keepAlive), 10_000)
+	it.effect("streams periodic heartbeats across the 10-second Bun idle limit", () =>
+		Effect.gen(function* () {
+			const client = yield* HttpApiTest.groups(FundStatsApi, ["sources"]).pipe(Effect.provide(ApiHandlers))
+			const response = yield* client.sources.events({ responseMode: "response-only" })
+			const start = yield* Clock.currentTimeMillis
+			const decoder = new TextDecoder()
+			const reader = yield* response.stream.pipe(
+				Stream.take(3),
+				Stream.mapEffect((chunk) =>
+					Effect.map(Clock.currentTimeMillis, (now) => ({ after: now - start, text: decoder.decode(chunk) })),
+				),
+				Stream.runCollect,
+				Effect.forkChild,
+			)
+			yield* TestClock.adjust("15 seconds")
+			assert.deepStrictEqual(
+				yield* Fiber.join(reader),
+				[5000, 10000, 15000].map((after) => ({ after, text: ": keepalive\n\n" })),
+			)
 		}),
 	)
 	it.effect("streams an event naming the source each time a run is stored", () =>

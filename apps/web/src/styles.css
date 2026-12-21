@@ -704,11 +704,27 @@ td:nth-child(2) {
 	gap: 6px 21px;
 	margin: 0 0 15px;
 }
+.summary .choice:hover {
+	text-decoration: underline;
+}
+.summary .choice svg {
+	width: 14px;
+}
 .summary strong {
 	font-weight: 640;
 	color: var(--foreground);
 }
-.summary span:first-child {
+.restoring-view .studio {
+	visibility: hidden;
+}
+.summary .choice {
+	border: none;
+	background: transparent;
+	height: auto;
+	min-height: 32px;
+	padding: 0;
+	gap: 3px;
+	font-size: inherit;
 	color: var(--primary);
 	font-weight: 650;
 }
