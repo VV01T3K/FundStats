@@ -7,6 +7,7 @@ export const labels = {
 	exportConfig: "Export configuration",
 	importConfig: "Import configuration",
 	invalidConfig: "Choose a valid FundStats configuration file.",
+	skippedSettings: "Some settings are no longer available and will be skipped.",
 	replaceConfig: "Replace all provider views and preferences on this device with those in the file?",
 	restore: "Import",
 	imported: "Configuration imported",

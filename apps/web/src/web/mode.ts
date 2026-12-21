@@ -1,9 +1,9 @@
 import { SOURCE_IDS, type SourceId } from "@fundstats/shared/sources"
-import { useSearch } from "@tanstack/react-router"
+import { useNavigate, useSearch } from "@tanstack/react-router"
 import { createIsomorphicFn } from "@tanstack/react-start"
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react"
 
-import { parseViews, viewSession, withView, type Configuration, type Views } from "./configuration.ts"
+import { hasViewSettings, parseViews, viewSession, withView, type Configuration, type Views } from "./configuration.ts"
 import { setPref, storageKey } from "./prefs.ts"
 import type { TableSearch } from "./search.ts"
 import { sourceParams } from "./sources.ts"
@@ -72,8 +72,19 @@ export function usePreferences(initial: Preferences) {
 
 export function useMode() {
 	const [preferred, save] = useContext(ModeContext)
-	const mode = useSearch({ strict: false }).mode ?? (preferred.pro ? "pro" : "simple")
-	return { mode, preferred, save, setPreferred: (pro: boolean) => save({ ...preferred, pro }) }
+	const navigate = useNavigate()
+	const query = useSearch({ strict: false })
+	const mode = query.mode ?? (preferred.pro ? "pro" : "simple")
+	function changeMode(value: Configuration["mode"]) {
+		if (value === mode) return
+		if (!hasViewSettings(query)) {
+			const pro = value === "pro"
+			setPref("pro", pro)
+			save({ ...preferred, pro })
+		}
+		navigate({ to: ".", replace: true, resetScroll: false, search: { ...query, mode: value } })
+	}
+	return { mode, preferred, save, changeMode }
 }
 
 export function useDisplay(source: SourceId, query: TableSearch) {

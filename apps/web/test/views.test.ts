@@ -155,7 +155,7 @@ describe("table view search params", () => {
 			}),
 		}
 		assert.deepStrictEqual(file.views["simple.coingecko"], { mode: "simple", steps: [] })
-		assert.deepStrictEqual(readConfiguration(JSON.parse(JSON.stringify(file))), file)
+		assert.deepStrictEqual(readConfiguration(JSON.parse(JSON.stringify(file))), { config: file, dropped: false })
 	})
 	it("only accepts ordered steps for highlights", () => {
 		assert.deepStrictEqual(validateTableSearch({ rules: { "1m": { kind: "move", value: 1 } } }), {})
@@ -175,7 +175,34 @@ describe("table view search params", () => {
 		const { order } = resolveView(TABLES.mbank, { period: "6m", locks: { "1m": 0 } }).output
 		assert.deepStrictEqual(order, ["1m", "6m", "1y"])
 	})
-	it("validates the whole workspace before replacing saved views", () => {
+	it("imports usable settings from an older export and reports retired columns", () => {
+		const file: Configuration = {
+			version: 1,
+			source: "mbank",
+			mode: "simple",
+			preferences: { sidebar: false, learned: true, dark: true, pro: false, drag: true },
+			views: {
+				"simple.mbank": {
+					mode: "simple",
+					period: "3m",
+					columns: "1y,retired",
+					order: "retired,1y",
+					locks: { retired: 0 },
+					ranges: { retired: { min: 1 } },
+				},
+				"pro.coingecko": { mode: "pro", period: "7d", columns: "price,cap", steps: [] },
+			},
+		}
+		const imported = readConfiguration(JSON.parse(JSON.stringify(file)))
+		assert.deepStrictEqual(imported, {
+			dropped: true,
+			config: {
+				...file,
+				views: { ...file.views, "simple.mbank": { mode: "simple", period: "3m", columns: "1y", order: "1y" } },
+			},
+		})
+	})
+	it("validates the workspace structure before replacing saved views", () => {
 		const file: Configuration = {
 			version: 1,
 			source: "mbank",
@@ -197,11 +224,9 @@ describe("table view search params", () => {
 				},
 			},
 		}
-		assert.deepStrictEqual(readConfiguration(JSON.parse(JSON.stringify(file))), file)
+		assert.deepStrictEqual(readConfiguration(JSON.parse(JSON.stringify(file))), { config: file, dropped: false })
 		assert.isUndefined(readConfiguration({ ...file, preferences: { ...file.preferences, drag: 1 } }))
-		assert.isUndefined(
-			readConfiguration({ ...file, views: { ...file.views, "pro.coingecko": { mode: "pro", columns: "mom" } } }),
-		)
+		assert.isUndefined(readConfiguration({ ...file, views: { ...file.views, "pro.coingecko": null } }))
 		assert.isUndefined(readConfiguration({ ...file, views: {} }))
 		assert.isUndefined(readConfiguration({ ...file, version: 2 }))
 	})

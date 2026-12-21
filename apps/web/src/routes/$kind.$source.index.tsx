@@ -49,8 +49,7 @@ function SourceTablePage() {
 		if (draft) replace(draft)
 	}
 	function update(patch: TableSearch) {
-		if (patch.mode && patch.mode !== mode) replace({ mode: patch.mode })
-		else change({ ...search, ...patch })
+		change({ ...search, ...patch })
 	}
 	const sortBy = (sort: string, desc: boolean) =>
 		update({

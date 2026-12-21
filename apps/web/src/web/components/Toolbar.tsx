@@ -118,7 +118,7 @@ export function Toolbar({
 }) {
 	const { config, view, rows, update } = props
 	const { filter } = view.transforms
-	const { setPreferred } = useMode()
+	const { changeMode } = useMode()
 	const categories = selected(filter.category)
 	const period = <PeriodPicker config={config} view={view} changePeriod={changePeriod} />
 	const stage = stages[0]
@@ -221,20 +221,7 @@ export function Toolbar({
 						</div>
 						<div className="step-up">
 							<span>{l.intro}</span>
-							<button
-								type="button"
-								onClick={() => {
-									setPref("pro", true)
-									setPreferred(true)
-									update({
-										mode: "pro",
-										columns: undefined,
-										sort: undefined,
-										dir: undefined,
-										only: undefined,
-									})
-								}}
-							>
+							<button type="button" onClick={() => changeMode("pro")}>
 								{l.build}
 								<ArrowRight />
 							</button>

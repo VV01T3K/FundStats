@@ -1,6 +1,6 @@
 import { SOURCES } from "@fundstats/shared/sources"
 import { useQuery } from "@tanstack/react-query"
-import { Link, useNavigate } from "@tanstack/react-router"
+import { Link } from "@tanstack/react-router"
 import { Moon, Sun, PanelLeft, PanelTop } from "lucide-react"
 
 import { Button } from "#/components/ui/button"
@@ -12,8 +12,7 @@ import { setPref } from "../prefs.ts"
 import { sourceOrder, sourceParams } from "../sources.ts"
 
 export function SourceNav() {
-	const navigate = useNavigate()
-	const { mode, setPreferred } = useMode()
+	const { mode, changeMode } = useMode()
 	const { data } = useQuery(sourcesQuery())
 	return (
 		<header id="top">
@@ -49,22 +48,7 @@ export function SourceNav() {
 				</nav>
 				<div className="mode segments" role="group" aria-label={l.mode}>
 					{(["simple", "pro"] as const).map((value) => (
-						<button
-							type="button"
-							key={value}
-							aria-pressed={mode === value}
-							onClick={() => {
-								if (value === mode) return
-								setPref("pro", value === "pro")
-								setPreferred(value === "pro")
-								navigate({
-									to: ".",
-									replace: true,
-									resetScroll: false,
-									search: { mode: value },
-								})
-							}}
-						>
+						<button type="button" key={value} aria-pressed={mode === value} onClick={() => changeMode(value)}>
 							{l[value]}
 						</button>
 					))}

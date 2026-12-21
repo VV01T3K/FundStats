@@ -29,7 +29,7 @@ export function ExportMenu({ getCsv, view, search, snapshot, restore }: Props) {
 	const navigate = useNavigate()
 	const file = useRef<HTMLInputElement>(null)
 	const [status, setStatus] = useState("")
-	const [pending, setPending] = useState<Configuration>()
+	const [pending, setPending] = useState<ReturnType<typeof readConfiguration>>()
 	function shareLink() {
 		const url = new URL(window.location.href)
 		url.search = defaultStringifySearch({
@@ -76,6 +76,7 @@ export function ExportMenu({ getCsv, view, search, snapshot, restore }: Props) {
 		>
 			{pending ? (
 				<div className="restore">
+					{pending.dropped && <p role="status">{l.skippedSettings}</p>}
 					<p>{l.replaceConfig}</p>
 					<div className="between">
 						<button type="button" className="link" onClick={() => setPending(undefined)}>
@@ -85,11 +86,11 @@ export function ExportMenu({ getCsv, view, search, snapshot, restore }: Props) {
 							type="button"
 							className="primary control"
 							onClick={() => {
-								restore(pending)
+								restore(pending.config)
 								navigate({
 									to: "/$kind/$source",
-									params: sourceParams(pending.source),
-									search: { mode: pending.mode },
+									params: sourceParams(pending.config.source),
+									search: { mode: pending.config.mode },
 									replace: true,
 								})
 								setPending(undefined)

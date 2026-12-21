@@ -749,8 +749,14 @@ td:nth-child(2) {
 	font-weight: 640;
 	color: var(--foreground);
 }
+@keyframes wait-for-view {
+	from,
+	to {
+		visibility: hidden;
+	}
+}
 .restoring-view .studio {
-	visibility: hidden;
+	animation: wait-for-view 1s;
 }
 .summary .choice {
 	border: none;

@@ -58,7 +58,7 @@ export function withView(views: Views, source: SourceId, mode: Mode, search: Tab
 	return { ...views, [`${mode}.${source}`]: normalize(source, mode, { ...search }) }
 }
 
-function hasViewSettings(query: TableSearch) {
+export function hasViewSettings(query: TableSearch) {
 	return Object.keys(query).some((key) => key !== "mode")
 }
 
@@ -99,7 +99,7 @@ export function parseViews(text: string): Views {
 	return readViews(raw)
 }
 
-export function readConfiguration(raw: unknown): Configuration | undefined {
+export function readConfiguration(raw: unknown): { config: Configuration; dropped: boolean } | undefined {
 	if (!record(raw) || raw.version !== 1 || typeof raw.source !== "string" || !isSourceId(raw.source)) return
 	const { source, mode, preferences } = raw
 	if ((mode !== "simple" && mode !== "pro") || !record(preferences)) return
@@ -112,7 +112,11 @@ export function readConfiguration(raw: unknown): Configuration | undefined {
 		typeof drag !== "boolean"
 	)
 		return
+	if (!record(raw.views)) return
 	const views = readViews(raw.views)
-	if (!views[`${mode}.${source}`] || !Equal.equals(raw.views, views)) return
-	return { version: 1, source, mode, preferences: { dark, sidebar, learned, pro, drag }, views }
+	if (!views[`${mode}.${source}`] || Object.keys(raw.views).length !== Object.keys(views).length) return
+	return {
+		config: { version: 1, source, mode, preferences: { dark, sidebar, learned, pro, drag }, views },
+		dropped: !Equal.equals(raw.views, views),
+	}
 }
