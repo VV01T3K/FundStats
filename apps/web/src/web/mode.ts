@@ -3,7 +3,7 @@ import { useSearch } from "@tanstack/react-router"
 import { createIsomorphicFn } from "@tanstack/react-start"
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react"
 
-import { parseViews, withView, type Configuration, type Views } from "./configuration.ts"
+import { parseViews, viewSession, withView, type Configuration, type Views } from "./configuration.ts"
 import { setPref, storageKey } from "./prefs.ts"
 import type { TableSearch } from "./search.ts"
 import { sourceParams } from "./sources.ts"
@@ -78,17 +78,20 @@ export function useMode() {
 
 export function useDisplay(source: SourceId, query: TableSearch) {
 	const { mode, preferred, save } = useMode()
-	const key = `${mode}.${source}` as const
-	const search = Object.keys(query).some((k) => k !== "mode") ? { ...query, mode } : (preferred.views[key] ?? { mode })
+	const session = viewSession(preferred.views, source, mode, query)
+	const personalQuery: TableSearch = preferred.pro === (mode === "pro") ? {} : { mode }
 	function persist(views: Views, pro: boolean, drag = preferred.drag) {
 		localStorage.setItem(storageKey, JSON.stringify(views))
 		mirror(views, preferred.views)
 		save({ views, pro, drag })
 	}
-	function remember(next: TableSearch) {
-		const views = withView(preferred.views, source, mode, next)
-		persist(views, preferred.pro)
-		return views[key]!
+	function edit(next: TableSearch) {
+		const change = session.edit(next)
+		if ("query" in change) return change.query
+		persist(change.views, preferred.pro)
+	}
+	function keep() {
+		persist(session.keep(), preferred.pro)
 	}
 	function snapshot(): Configuration {
 		const classes = document.documentElement.classList
@@ -103,12 +106,12 @@ export function useDisplay(source: SourceId, query: TableSearch) {
 				pro: preferred.pro,
 				drag: preferred.drag,
 			},
-			views: withView(preferred.views, source, mode, search),
+			views: withView(preferred.views, source, mode, session.saved),
 		}
 	}
 	function restore(config: Configuration) {
 		persist(config.views, config.preferences.pro, config.preferences.drag)
 		for (const key of ["dark", "sidebar", "learned", "pro", "drag"] as const) setPref(key, config.preferences[key])
 	}
-	return { search, mode, remember, snapshot, restore }
+	return { search: session.search, shared: session.shared, mode, edit, keep, personalQuery, snapshot, restore }
 }

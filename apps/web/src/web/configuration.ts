@@ -58,6 +58,24 @@ export function withView(views: Views, source: SourceId, mode: Mode, search: Tab
 	return { ...views, [`${mode}.${source}`]: normalize(source, mode, { ...search }) }
 }
 
+function hasViewSettings(query: TableSearch) {
+	return Object.keys(query).some((key) => key !== "mode")
+}
+
+export function viewSession(views: Views, source: SourceId, mode: Mode, query: TableSearch) {
+	const saved = views[`${mode}.${source}`] ?? { mode }
+	const shared = hasViewSettings(query)
+	const search = shared ? { ...query, mode } : saved
+	function edit(next: TableSearch): { views: Views } | { query: TableSearch } {
+		if (!shared) return { views: withView(views, source, mode, next) }
+		const draft = normalize(source, mode, { ...next })
+		// A mode alone opens the saved view, so a reset draft needs an explicit default.
+		if (!hasViewSettings(draft)) draft.period = getTable(source).defaultSort
+		return { query: draft }
+	}
+	return { shared, search, saved, edit, keep: () => withView(views, source, mode, search) }
+}
+
 export function readViews(value: unknown): Views {
 	const views: Views = {}
 	if (!record(value)) return views

@@ -5,7 +5,14 @@ import * as Duration from "effect/Duration"
 
 import { isStale } from "#/server/api/handlers.ts"
 import { distribution, evaluate, summary, valuationCutoff } from "#/web/analysis.ts"
-import { readConfiguration, readViews, parseViews, withView, type Configuration } from "#/web/configuration.ts"
+import {
+	readConfiguration,
+	readViews,
+	parseViews,
+	withView,
+	viewSession,
+	type Configuration,
+} from "#/web/configuration.ts"
 import { csv } from "#/web/csv.ts"
 import { filterRows } from "#/web/filters.ts"
 import { formatPercent, isHighlighted, metricFormat } from "#/web/format.ts"
@@ -45,6 +52,55 @@ describe("staleness", () => {
 	it("is stale when the last success is more than two intervals old", () => {
 		const ok = run("success", minutesAgo(70))
 		assert.isTrue(isStale({ lastRun: ok, lastSuccess: ok }, interval, now))
+	})
+})
+
+describe("shared views", () => {
+	const mine = withView(withView({}, "mbank", "simple", { period: "6m", category: "akcyjny" }), "mbank", "pro", {
+		steps: [],
+		period: "1y",
+	})
+	it("keeps edits in the link across reloads and restores the original on exit", () => {
+		const link = viewSession(mine, "mbank", "simple", { mode: "simple", period: "3m", columns: "3m,1y" })
+		assert.isTrue(link.shared)
+		assert.isUndefined(link.search.category)
+		const edit = link.edit({ ...link.search, period: "1y", risk: ["wysokie"] })
+		assert("query" in edit)
+		const reopened = viewSession(mine, "mbank", "simple", edit.query)
+		assert.isTrue(reopened.shared)
+		assert.equal(reopened.search.period, "1y")
+		assert.deepStrictEqual(reopened.saved, { mode: "simple", period: "6m", category: "akcyjny" })
+		const back = viewSession(mine, "mbank", "simple", {})
+		assert.isFalse(back.shared)
+		assert.deepStrictEqual(back.search, reopened.saved)
+	})
+	it("keeps only the edited source and mode when explicitly saved", () => {
+		const views = withView(mine, "coingecko", "simple", { period: "24h" })
+		const link = viewSession(views, "mbank", "pro", { period: "1m", order: "1m,1y", locks: { "1m": 0 }, steps: [] })
+		const edit = link.edit({ ...link.search, period: "3m", columns: "1y,bogus" })
+		assert("query" in edit)
+		const kept = viewSession(views, "mbank", "pro", edit.query).keep()
+		assert.deepStrictEqual(kept, {
+			...views,
+			"pro.mbank": { mode: "pro", period: "3m", columns: "1y", steps: [], order: "1m,1y", locks: { "1m": 0 } },
+		})
+		assert.equal(views["pro.mbank"]?.period, "1y")
+	})
+	it("stays temporary after reset or clearing the last filter", () => {
+		const shared = viewSession(mine, "mbank", "simple", { q: "test" })
+		const reset = shared.edit({ mode: "simple" })
+		assert("query" in reset)
+		const reopened = viewSession(mine, "mbank", "simple", reset.query)
+		assert.isTrue(reopened.shared)
+		assert.equal(resolveView(TABLES.mbank, reopened.search).period, TABLES.mbank.defaultSort)
+		assert.isUndefined(reopened.search.category)
+	})
+	it("keeps mode-only navigation personal and auto-saves ordinary edits", () => {
+		const personal = viewSession(mine, "mbank", "pro", { mode: "pro" })
+		assert.isFalse(personal.shared)
+		const update = personal.edit({ ...personal.search, chart: true })
+		assert("views" in update)
+		assert.deepStrictEqual(update.views["pro.mbank"], { ...mine["pro.mbank"], chart: true })
 	})
 })
 

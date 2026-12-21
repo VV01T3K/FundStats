@@ -242,6 +242,41 @@ footer a,
 	text-decoration: underline;
 	text-underline-offset: 3px;
 }
+.shared-view {
+	display: flex;
+	align-items: center;
+	gap: 6px 16px;
+	flex-wrap: wrap;
+	margin-top: 18px;
+	padding: 8px 16px;
+	border-radius: var(--radius);
+	color: var(--primary);
+	background: var(--accent);
+	font-size: 14px;
+}
+.shared-view strong {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-right: auto;
+	font-weight: 630;
+}
+.shared-view .control,
+.shared-view .link {
+	min-height: 36px;
+	height: auto;
+	font-size: inherit;
+}
+@media (max-width: 620px) {
+	.shared-view {
+		margin-top: 14px;
+		padding: 10px 12px;
+		font-size: 13px;
+	}
+	.shared-view strong {
+		width: 100%;
+	}
+}
 .work {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);

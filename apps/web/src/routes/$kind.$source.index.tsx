@@ -1,6 +1,7 @@
 import { SOURCES } from "@fundstats/shared/sources"
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
+import { Link2 } from "lucide-react"
 
 import { distribution, valuationCutoff, summary } from "#/web/analysis.ts"
 import { latestQuery } from "#/web/api.ts"
@@ -28,7 +29,7 @@ function SourceTablePage() {
 	const query = Route.useSearch()
 	const navigate = Route.useNavigate()
 	const config = getTable(source)
-	const { search, mode, remember, snapshot, restore } = useDisplay(source, query)
+	const { search, mode, shared, edit, keep, personalQuery, snapshot, restore } = useDisplay(source, query)
 	const view = resolveView(config, search)
 	const results = useResults(config, view, data.rows)
 	const period = results.numeric.find((c) => c.id === view.period)!
@@ -42,12 +43,15 @@ function SourceTablePage() {
 			rank: view.transforms.rank === id ? "period" : (view.transforms.rank ?? undefined),
 		})
 	}
-	const update = (patch: Partial<TableSearch>) =>
-		navigate({
-			search: patch.mode && patch.mode !== mode ? { mode: patch.mode } : remember({ ...search, ...patch }),
-			replace: true,
-			resetScroll: false,
-		})
+	const replace = (next: TableSearch) => navigate({ search: next, replace: true, resetScroll: false })
+	function change(next: TableSearch) {
+		const draft = edit(next)
+		if (draft) replace(draft)
+	}
+	function update(patch: TableSearch) {
+		if (patch.mode && patch.mode !== mode) replace({ mode: patch.mode })
+		else change({ ...search, ...patch })
+	}
 	const sortBy = (sort: string, desc: boolean) =>
 		update({
 			sort,
@@ -72,13 +76,30 @@ function SourceTablePage() {
 						restore={restore}
 						getCsv={() => csv(config, results.numeric, results.sorted)}
 					/>
-					<Settings
-						key={source}
-						{...controls}
-						reset={() => navigate({ search: remember({ mode }), replace: true, resetScroll: false })}
-					/>
+					<Settings key={source} {...controls} reset={() => change({ mode })} />
 				</div>
 			</div>
+			{shared && (
+				<div className="shared-view">
+					<strong>
+						<Link2 aria-hidden="true" />
+						{l.sharedView}
+					</strong>
+					<button
+						type="button"
+						className="control primary"
+						onClick={() => {
+							keep()
+							replace(personalQuery)
+						}}
+					>
+						{l.keepView}
+					</button>
+					<button type="button" className="link" onClick={() => replace(personalQuery)}>
+						{l.backToMine}
+					</button>
+				</div>
+			)}
 			<div className="work">
 				<div className="sheet">
 					<div className="toolbar">
