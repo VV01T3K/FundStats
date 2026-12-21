@@ -3,12 +3,12 @@ import type { QueryClient } from "@tanstack/react-query"
 import { ReactQueryDevtoolsPanel } from "@tanstack/react-query-devtools"
 import { createRootRouteWithContext, HeadContent, Link, Scripts } from "@tanstack/react-router"
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools"
-import { type ReactNode, useState } from "react"
+import type { ReactNode } from "react"
 
 import { TooltipProvider } from "#/components/ui/tooltip"
 import { SourceNav } from "#/web/components/SourceNav.tsx"
 import { labels as l } from "#/web/labels.ts"
-import { ModeContext, loadMode } from "#/web/mode.ts"
+import { ModeContext, loadMode, usePreferences } from "#/web/mode.ts"
 import { restorePrefs } from "#/web/prefs.ts"
 
 import appCss from "../styles.css?url"
@@ -40,7 +40,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 })
 
 function RootDocument({ children }: { children: ReactNode }) {
-	const preference = useState(Route.useLoaderData().preferences)
+	const preference = usePreferences(Route.useLoaderData().preferences)
 	return (
 		<html lang="en" suppressHydrationWarning>
 			<head>

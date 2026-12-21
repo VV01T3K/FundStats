@@ -9,7 +9,7 @@ import {
 } from "@tanstack/react-table"
 
 import { distribution } from "./analysis.ts"
-import { filterRows } from "./filters.ts"
+import { filterRows, inRange } from "./filters.ts"
 import { labels as l } from "./labels.ts"
 import { NAME_COLUMN, type ResolvedView } from "./search.ts"
 import { shortlist } from "./shortlist.ts"
@@ -22,14 +22,14 @@ const features = tableFeatures({
 type Column = ColumnDef<typeof features, SnapshotRow>
 
 export function useResults(config: TableConfig, view: ResolvedView, input: readonly SnapshotRow[]) {
-	const rows = filterRows(input, view.transforms.filter.category, view.transforms.filter)
+	let rows = filterRows(input, view.transforms.filter.category, view.transforms.filter, config.columns)
 	const all = fields(config)
 	const visible = view.output.columns.map((id) => all.find((c) => c.id === id)!)
 	const selected = visible.filter((c) => c.format !== "text")
-	const result = shortlist(config, view, rows)
+
 	const rankId = view.transforms.rank === "period" ? view.period : view.transforms.rank
 	const rank = selected.find((c) => c.id === rankId)
-	const numeric: NumericColumn[] = [...selected]
+
 	if (rank) {
 		const ranks = distribution(rows, rank).ranks
 		const percentile: NumericColumn = {
@@ -42,9 +42,12 @@ export function useResults(config: TableConfig, view: ResolvedView, input: reado
 				return v === null ? null : 100 * ranks.get(v)!
 			},
 		}
-		numeric.push(percentile)
-		visible.push(percentile)
+		const bounds = view.transforms.filter.ranges?.rank
+		if (bounds) rows = rows.filter((row) => inRange(percentile, row, bounds))
+		visible.splice(view.output.order.indexOf("rank"), 0, percentile)
 	}
+	const result = shortlist(config, view, rows)
+	const numeric = visible.filter((c) => c.format !== "text")
 	const columns: Column[] = [
 		{ id: NAME_COLUMN, accessorFn: (row) => row.name, sortFn: "alphanumeric" },
 		...visible.map((c): Column => ({

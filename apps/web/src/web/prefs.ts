@@ -1,4 +1,4 @@
-const options = ["dark", "sidebar", "learned", "pro"] as const
+const options = ["dark", "sidebar", "learned", "pro", "drag"] as const
 
 export const restorePrefs = `{
 const preferences=document.cookie.split("; ").find(item=>item.startsWith("prefs="))?.slice(6).split(".")??[];

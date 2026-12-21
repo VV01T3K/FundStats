@@ -1,25 +1,47 @@
-import { Download, Link2, FileSpreadsheet } from "lucide-react"
-import { useState } from "react"
+import { defaultStringifySearch, useNavigate } from "@tanstack/react-router"
+import { Download, FileDown, FileUp, Link2, FileSpreadsheet } from "lucide-react"
+import { useRef, useState } from "react"
 
+import { readConfiguration, type Configuration } from "../configuration.ts"
 import { labels as l } from "../labels.ts"
-import type { ResolvedView } from "../search.ts"
+import type { ResolvedView, TableSearch } from "../search.ts"
+import { sourceParams } from "../sources.ts"
+import { Popup } from "./Controls.tsx"
 
-export function ExportMenu({ getCsv, view }: { getCsv: () => string; view: ResolvedView }) {
-	const { source, output } = view
+function download(file: Blob, name: string) {
+	const url = URL.createObjectURL(file)
+	const anchor = document.createElement("a")
+	anchor.href = url
+	anchor.download = name
+	anchor.click()
+	URL.revokeObjectURL(url)
+}
+
+interface Props {
+	getCsv: () => string
+	view: ResolvedView
+	search: TableSearch
+	snapshot: () => Configuration
+	restore: (config: Configuration) => void
+}
+
+export function ExportMenu({ getCsv, view, search, snapshot, restore }: Props) {
+	const navigate = useNavigate()
+	const file = useRef<HTMLInputElement>(null)
+	const [status, setStatus] = useState("")
+	const [pending, setPending] = useState<Configuration>()
 	function shareLink() {
 		const url = new URL(window.location.href)
-		url.searchParams.set("mode", view.pro ? "pro" : "simple")
-		url.searchParams.set("columns", output.columns.join(","))
-		url.searchParams.set("period", view.period)
-		if (view.pro) url.searchParams.set("steps", JSON.stringify(view.transforms.steps))
-		else {
-			url.searchParams.delete("steps")
-			url.searchParams.set("threshold", String(view.transforms.steps[0]!.value))
-		}
-		url.searchParams.delete("rules")
+		url.search = defaultStringifySearch({
+			...search,
+			mode: view.pro ? "pro" : "simple",
+			period: view.period,
+			columns: view.output.columns.join(","),
+			steps: view.pro ? view.transforms.steps : search.steps,
+			threshold: view.pro ? undefined : view.transforms.steps[0]!.value,
+		})
 		return url.href
 	}
-	const [status, setStatus] = useState("")
 	async function copy() {
 		try {
 			await navigator.clipboard.writeText(shareLink())
@@ -28,41 +50,100 @@ export function ExportMenu({ getCsv, view }: { getCsv: () => string; view: Resol
 			setStatus(l.copy)
 		}
 	}
-	function download() {
-		const url = URL.createObjectURL(new Blob(["\uFEFF", getCsv()], { type: "text/csv;charset=utf-8" }))
-		const anchor = document.createElement("a")
-		anchor.href = url
-		anchor.download = source + ".csv"
-		anchor.click()
-		URL.revokeObjectURL(url)
+	async function load(selected: File) {
+		setStatus("")
+		try {
+			const config = readConfiguration(JSON.parse(await selected.text()))
+			if (config) setPending(config)
+			else setStatus(l.invalidConfig)
+		} catch {
+			setStatus(l.invalidConfig)
+		}
 	}
 	return (
-		<details
-			className="export"
-			onToggle={() => setStatus("")}
-			onKeyDown={(e) => {
-				if (e.key === "Escape") e.currentTarget.open = false
+		<Popup
+			label={l.export}
+			onCloseAutoFocus={() => {
+				setStatus("")
+				setPending(undefined)
 			}}
-			onBlur={(e) => {
-				if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false
-			}}
+			trigger={
+				<button type="button" className="control export" aria-label={l.export}>
+					<Download />
+					<span>{l.export}</span>
+				</button>
+			}
 		>
-			<summary className="control" aria-label={l.export}>
-				<Download />
-				<span>{l.export}</span>
-			</summary>
-			<div>
-				<button type="button" onClick={copy}>
-					<Link2 />
-					{l.share}
-				</button>
-				<button type="button" onClick={download}>
-					<FileSpreadsheet />
-					{l.csv}
-				</button>
-				{status && <p role="status">{status}</p>}
-				{status === l.copy && <input readOnly value={shareLink()} onFocus={(e) => e.target.select()} />}
-			</div>
-		</details>
+			{pending ? (
+				<div className="restore">
+					<p>{l.replaceConfig}</p>
+					<div className="between">
+						<button type="button" className="link" onClick={() => setPending(undefined)}>
+							{l.cancel}
+						</button>
+						<button
+							type="button"
+							className="primary control"
+							onClick={() => {
+								restore(pending)
+								navigate({
+									to: "/$kind/$source",
+									params: sourceParams(pending.source),
+									search: { mode: pending.mode },
+									replace: true,
+								})
+								setPending(undefined)
+								setStatus(l.imported)
+							}}
+						>
+							{l.restore}
+						</button>
+					</div>
+				</div>
+			) : (
+				<>
+					<button type="button" onClick={copy}>
+						{l.share}
+						<Link2 />
+					</button>
+					<button
+						type="button"
+						onClick={() =>
+							download(new Blob(["\uFEFF", getCsv()], { type: "text/csv;charset=utf-8" }), view.source + ".csv")
+						}
+					>
+						{l.csv}
+						<FileSpreadsheet />
+					</button>
+					<hr />
+					<button
+						type="button"
+						onClick={() =>
+							download(new Blob([JSON.stringify(snapshot(), null, 2)], { type: "application/json" }), "fundstats.json")
+						}
+					>
+						{l.exportConfig}
+						<FileDown />
+					</button>
+					<button type="button" onClick={() => file.current?.click()}>
+						{l.importConfig}
+						<FileUp />
+					</button>
+					<input
+						hidden
+						ref={file}
+						type="file"
+						accept=".json,application/json"
+						onChange={(e) => {
+							const selected = e.target.files?.[0]
+							e.target.value = ""
+							if (selected) void load(selected)
+						}}
+					/>
+					{status && <p role="status">{status}</p>}
+					{status === l.copy && <input readOnly value={shareLink()} onFocus={(e) => e.target.select()} />}
+				</>
+			)}
+		</Popup>
 	)
 }

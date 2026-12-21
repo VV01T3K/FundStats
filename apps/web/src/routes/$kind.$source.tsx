@@ -19,7 +19,6 @@ export const Route = createFileRoute("/$kind/$source")({
 	loader: async ({ context, params }) => {
 		await context.queryClient.ensureQueryData(latestQuery(params.source))
 	},
-	head: ({ params }) => ({ meta: [{ title: `${SOURCES[params.source].name} · FundStats` }] }),
 	component: SourceLayout,
 })
 function SourceLayout() {

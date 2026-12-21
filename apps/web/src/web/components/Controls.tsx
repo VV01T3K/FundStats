@@ -9,13 +9,13 @@ import { formatCap } from "../format.ts"
 import { labels as l } from "../labels.ts"
 import { selected, type Facet, type ResolvedView, type TableSearch } from "../search.ts"
 import type { TableConfig } from "../tables/types.ts"
+import { usePage } from "./Order.tsx"
 
 export interface Controls {
 	config: TableConfig
 	view: ResolvedView
 	rows: readonly SnapshotRow[]
 	update: (patch: TableSearch) => void
-	remember: (patch: TableSearch) => void
 }
 
 export function Popup({
@@ -130,7 +130,7 @@ export function MarketFloor({ view, update }: Controls) {
 	)
 }
 
-function FacetList({ facet, config, view, rows, update }: Controls & { facet: Facet }) {
+export function FacetList({ facet, config, view, rows, update }: Controls & { facet: Facet }) {
 	const [query, setQuery] = useState("")
 	const chosen = selected(view.transforms.filter[facet])
 	const counts = new Map<string, number>()
@@ -149,6 +149,7 @@ function FacetList({ facet, config, view, rows, update }: Controls & { facet: Fa
 		facet === "risk" ? order.indexOf(a) - order.indexOf(b) : label(a).localeCompare(label(b), "pl"),
 	)
 	const matches = options.filter((key) => label(key).toLowerCase().includes(query.toLowerCase().trim()))
+	const { items, pager, setPage } = usePage(matches)
 	function toggle(key: string) {
 		const next = chosen.includes(key) ? chosen.filter((v) => v !== key) : [...chosen, key]
 		update({ [facet]: next.length ? next : undefined })
@@ -161,20 +162,24 @@ function FacetList({ facet, config, view, rows, update }: Controls & { facet: Fa
 					aria-label={l.find}
 					placeholder={l.find}
 					value={query}
-					onChange={(e) => setQuery(e.target.value)}
+					onChange={(e) => {
+						setQuery(e.target.value)
+						setPage(0)
+					}}
 				/>
 			) : null}
 			<button type="button" aria-pressed={!chosen.length} onClick={() => update({ [facet]: undefined })}>
 				{l.all}
 				<small>{rows.length}</small>
 			</button>
-			{matches.map((key) => (
+			{items.map((key) => (
 				<label key={key}>
 					<input type="checkbox" checked={chosen.includes(key)} onChange={() => toggle(key)} />
 					{label(key)}
 					<small>{counts.get(key) ?? 0}</small>
 				</label>
 			))}
+			{pager}
 			{!matches.length && <p>{l.noMatches}</p>}
 		</div>
 	)

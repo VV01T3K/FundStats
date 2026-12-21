@@ -11,6 +11,7 @@ import { setPref } from "../prefs.ts"
 import { isFilter, isRank, selected } from "../search.ts"
 import type { shortlist } from "../shortlist.ts"
 import { sourceParams } from "../sources.ts"
+import { ActiveFilters } from "./ActiveFilters.tsx"
 import { Choice, type Controls, FacetPicker, MarketFloor, Segments } from "./Controls.tsx"
 import { Shortlist, Slider } from "./Shortlist.tsx"
 
@@ -104,13 +105,6 @@ export function Toolbar({
 	const { filter } = view.transforms
 	const { setPreferred } = useMode()
 	const categories = selected(filter.category)
-	const count = [
-		filter.q,
-		categories.length,
-		selected(filter.risk).length,
-		selected(filter.family).length,
-		filter.floor,
-	].filter(Boolean).length
 	const period = (
 		<Choice
 			label={l.period}
@@ -122,7 +116,16 @@ export function Toolbar({
 	const stage = stages[0]
 	const blocked = stages.find((s) => !s.count && (isRank(s.step.kind) || isFilter(s.step.kind)))
 	const clearFilters = () =>
-		update({ category: undefined, risk: undefined, family: undefined, q: undefined, floor: undefined })
+		update({
+			category: undefined,
+			risk: undefined,
+			family: undefined,
+			q: undefined,
+			floor: undefined,
+			ranges: undefined,
+			date: undefined,
+			symbol: undefined,
+		})
 	return (
 		<>
 			<div className="bar">
@@ -143,17 +146,7 @@ export function Toolbar({
 				)}
 				{view.pro && <div className="table-actions">{period}</div>}
 			</div>
-			{count > 0 && filteredCount > 0 && (
-				<div className="active-filters">
-					<span role="status">
-						{total} {l.of} {rows.length} {l.results}
-					</span>
-					<button aria-label={l.clear} type="button" onClick={clearFilters}>
-						{count} {count === 1 ? l.filter : l.filterPlural}
-						<X />
-					</button>
-				</div>
-			)}
+			<ActiveFilters total={total} clearFilters={clearFilters} {...props} />
 			{!total && (
 				<div className="empty-results" role="status">
 					{!rows.length ? (

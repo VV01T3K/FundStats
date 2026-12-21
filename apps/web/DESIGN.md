@@ -16,7 +16,13 @@ Pro lets people compose a sequence of live controls. Its starting example for fu
 
 Use locally hosted DM Sans with tabular figures, a 15px table, 13px secondary text, 32px desktop titles and 24px phone titles. Keep names left aligned and signed changes right aligned. Use a white canvas and lavender controls, dark ink, purple active controls and semantic green and red for changes. Amber marks matching cells while preserving their signs. A purple colour scale conveys relative position without implying that higher is better. Night mode reverses the surfaces and lifts text contrast.
 
-Use 8px control corners and 12px panel corners. Give names room to wrap. When measurements exceed the available width, page through columns alongside the same instrument names. Keep the active sort visible. Paging never limits exports or changes the shortlist. Explain terms at the point of use, with keyboard and touch access. Respect reduced motion. First-party cookies remember navigation, theme, mode, the dismissed hint and column choices per source and mode.
+Use 8px control corners and 12px panel corners. Give names room to wrap. When measurements exceed the available width, page through columns alongside the same instrument names. Keep the active sort visible. Paging never limits exports or changes the shortlist. Explain terms at the point of use, with keyboard and touch access. Respect reduced motion. The preference cookie remembers navigation, theme, mode, the dismissed hint and whether header dragging is enabled. Local storage holds each provider’s Simple and Pro views. Configuration exports bundle those views and preferences in one versioned file.
+
+## Table interactions
+
+Keep one page scroll with sticky headers and Top, Bottom and Go back actions. A header label changes the sort direction. Only the sorted column has a caret. The adjacent menu shows an ellipsis on hover, focus and touch, or a funnel when filtered. Each applied filter has a removable chip above the controls.
+
+Customize separates column visibility, order and options. Page longer lists so Done stays in reach. Both the Order tab and optional header dragging move only unlocked columns. Insert newly selected columns at their default positions. Keep the name at the left as a reference on every page of columns.
 
 ## Data semantics
 

@@ -16,9 +16,7 @@ export const Route = createFileRoute("/$kind/$source/$externalId")({
 	loader: async ({ context, params }) => {
 		const history = await context.queryClient.ensureQueryData(historyQuery(params.source, params.externalId))
 		if (!history) throw notFound()
-		return history.name
 	},
-	head: ({ loaderData }) => ({ meta: [{ title: `${loaderData} · FundStats` }] }),
 	component: Detail,
 })
 

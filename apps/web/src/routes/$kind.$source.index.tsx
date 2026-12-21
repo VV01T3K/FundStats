@@ -1,8 +1,6 @@
 import { SOURCES } from "@fundstats/shared/sources"
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import { Settings2 } from "lucide-react"
-import { useRef, useState } from "react"
 
 import { distribution, valuationCutoff, summary } from "#/web/analysis.ts"
 import { latestQuery } from "#/web/api.ts"
@@ -11,6 +9,7 @@ import { Distribution } from "#/web/components/Distribution.tsx"
 import { ExportMenu } from "#/web/components/ExportMenu.tsx"
 import { Settings } from "#/web/components/Settings.tsx"
 import { SourceStatusBar } from "#/web/components/SourceStatusBar.tsx"
+import { TableJumps } from "#/web/components/TableJumps.tsx"
 import { Toolbar } from "#/web/components/Toolbar.tsx"
 import { csv } from "#/web/csv.ts"
 import { formatPercent } from "#/web/format.ts"
@@ -26,17 +25,11 @@ function SourceTablePage() {
 	const { source } = Route.useParams()
 	const info = SOURCES[source]
 	const { data } = useSuspenseQuery(latestQuery(source))
-	const search = Route.useSearch()
+	const query = Route.useSearch()
 	const navigate = Route.useNavigate()
 	const config = getTable(source)
-	const { defaults, remember } = useDisplay(source)
-	const view = resolveView(config, { ...defaults, ...search })
-	const [open, setOpen] = useState(false)
-	const customize = useRef<HTMLButtonElement>(null)
-	function closeSettings() {
-		setOpen(false)
-		customize.current?.focus()
-	}
+	const { search, mode, remember, snapshot, restore } = useDisplay(source, query)
+	const view = resolveView(config, search)
 	const results = useResults(config, view, data.rows)
 	const period = results.numeric.find((c) => c.id === view.period)!
 	const { values } = distribution(results.sorted, period)
@@ -50,16 +43,20 @@ function SourceTablePage() {
 		})
 	}
 	const update = (patch: Partial<TableSearch>) =>
-		navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true, resetScroll: false })
+		navigate({
+			search: patch.mode && patch.mode !== mode ? { mode: patch.mode } : remember({ ...search, ...patch }),
+			replace: true,
+			resetScroll: false,
+		})
 	const sortBy = (sort: string, desc: boolean) =>
 		update({
 			sort,
 			dir: desc ? "desc" : "asc",
 			period: view.period,
 		})
-	const controls = { config, view, update, remember, rows: data.rows }
+	const controls = { config, view, update, rows: data.rows }
 	return (
-		<section className={open ? "studio expanded" : "studio"} data-pro={view.pro}>
+		<section className="studio" data-pro={view.pro}>
 			<div className="heading">
 				<div>
 					<h1>
@@ -68,36 +65,21 @@ function SourceTablePage() {
 					<SourceStatusBar status={data.source} rows={data.rows} />
 				</div>
 				<div className="actions">
-					<ExportMenu view={view} getCsv={() => csv(config, results.numeric, results.sorted)} />
-					<button
-						type="button"
-						ref={customize}
-						aria-expanded={open}
-						aria-controls="settings"
-						onClick={() => {
-							setOpen(!open)
-						}}
-						className="control customize"
-						aria-label={l.customize}
-					>
-						<Settings2 />
-						<span>{l.customize}</span>
-					</button>
-				</div>
-			</div>
-			<div className="work">
-				{open && (
+					<ExportMenu
+						view={view}
+						search={search}
+						snapshot={snapshot}
+						restore={restore}
+						getCsv={() => csv(config, results.numeric, results.sorted)}
+					/>
 					<Settings
 						key={source}
 						{...controls}
-						close={closeSettings}
-						reset={() => {
-							closeSettings()
-							remember({ columns: undefined })
-							navigate({ search: { mode: defaults.mode }, replace: true })
-						}}
+						reset={() => navigate({ search: remember({ mode }), replace: true, resetScroll: false })}
 					/>
-				)}
+				</div>
+			</div>
+			<div className="work">
 				<div className="sheet">
 					<div className="toolbar">
 						<Toolbar
@@ -138,19 +120,15 @@ function SourceTablePage() {
 					</div>
 					{results.sorted.length > 0 && view.output.chart && <Distribution values={values} period={period.header} />}
 					{results.sorted.length > 0 && (
-						<>
-							<DataTable
-								key={source + defaults.mode}
-								cutoff={valuationCutoff(data.rows)}
-								{...controls}
-								results={results}
-								onSortChange={sortBy}
-							/>
-							<a href="#top" className="back-top">
-								{l.top}
-							</a>
-						</>
+						<DataTable
+							key={source + mode}
+							cutoff={valuationCutoff(data.rows)}
+							{...controls}
+							results={results}
+							onSortChange={sortBy}
+						/>
 					)}
+					<TableJumps key={source} />
 				</div>
 			</div>
 		</section>

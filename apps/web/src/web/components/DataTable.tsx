@@ -1,6 +1,6 @@
 import type { SnapshotRow } from "@fundstats/shared/api"
 import { Link } from "@tanstack/react-router"
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Highlighter, ArrowUpRight, ScanLine } from "lucide-react"
+import { ChevronLeft, ChevronRight, ArrowUpRight, ScanLine } from "lucide-react"
 import { Fragment, useEffect, useRef, useState } from "react"
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table"
@@ -8,12 +8,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#
 import { risk, riskLabel } from "../filters.ts"
 import { metricFormat, trendClass } from "../format.ts"
 import { labels as l } from "../labels.ts"
+import { useMode } from "../mode.ts"
 import type { useResults } from "../results.ts"
-import { canHighlight, target, NAME_COLUMN } from "../search.ts"
+import { NAME_COLUMN } from "../search.ts"
 import { sourceParams } from "../sources.ts"
 import { isSigned, type NumericColumn, type Field } from "../tables/types.ts"
+import { ColumnMenu } from "./ColumnMenu.tsx"
 import type { Controls } from "./Controls.tsx"
-import { Tip } from "./Tip.tsx"
+import { useReorder } from "./Order.tsx"
 
 function display(row: SnapshotRow, c: NumericColumn, value: number | null) {
 	if (c.format === "risk") {
@@ -70,14 +72,7 @@ export function DataTable({ results, cutoff, onSortChange, ...props }: Props) {
 		observer.observe(container.current!)
 		return () => observer.disconnect()
 	}, [])
-	const compactCoins =
-		!config.categories && columns.length === 3 && columns[1]?.id === "price" && columns[2]?.id === "cap"
-	const size =
-		width === 0 || (compactCoins && width >= 340)
-			? columns.length
-			: width < 500
-				? 2
-				: Math.max(3, Math.floor((width - 185) / 104))
+	const size = width === 0 ? columns.length : width < 500 ? 2 : Math.max(3, Math.floor((width - 180) / 121))
 	const offset = Math.min(Math.floor(start / size), Math.ceil(columns.length / size) - 1) * size
 	const visible = columns.slice(offset, offset + size)
 	const end = offset + visible.length
@@ -85,13 +80,14 @@ export function DataTable({ results, cutoff, onSortChange, ...props }: Props) {
 	const body = useRowNavigation(view.pro)
 	const boundary = results.stages[results.boundary]
 	const limit = sorted.length + results.outside.length
-	const highlighted = new Set(view.transforms.steps.filter(canHighlight).map((step) => target(step, view.period)))
+	const { dragProps } = useReorder(props)
+	const { preferred } = useMode()
 	const headers: Field[] = [
 		{ id: NAME_COLUMN, header: config.categories ? l.fund : l.coin, format: "text", value: (r) => r.name },
 		...visible,
 	]
 	return (
-		<div ref={container} className="table-view" data-compact-coins={compactCoins && size === 3}>
+		<div ref={container} className="table-view">
 			{size < columns.length && (
 				<div className="column-pages">
 					<span aria-live="polite">
@@ -99,7 +95,12 @@ export function DataTable({ results, cutoff, onSortChange, ...props }: Props) {
 					</span>
 					{order && !visible.includes(order) && (
 						<span>
-							{l.orderedBy} {order.header} {view.transforms.sort.desc ? <ArrowDown /> : <ArrowUp />}
+							{l.orderedBy} {order.header}{" "}
+							<span
+								className="direction"
+								data-desc={view.transforms.sort.desc}
+								aria-label={view.transforms.sort.desc ? l.descending : l.ascending}
+							/>
 						</span>
 					)}
 					<button
@@ -122,28 +123,29 @@ export function DataTable({ results, cutoff, onSortChange, ...props }: Props) {
 							return (
 								<TableHead
 									data-field={c.id}
+									{...(preferred.drag && c.id !== NAME_COLUMN ? dragProps(c.id) : {})}
 									key={c.id}
 									aria-sort={sorted ? (view.transforms.sort.desc ? "descending" : "ascending") : "none"}
 								>
-									<button
-										type="button"
-										aria-label={l.sort + " " + c.header}
-										onClick={() => onSortChange(c.id, sorted ? !view.transforms.sort.desc : c.id !== NAME_COLUMN)}
-									>
-										{highlighted.has(c.id) && <Highlighter className="marker" />}
-										{c.id === "cap" || c.id === "price" || c.id === "mom" ? (
-											<>
-												<span className="wide-title">{c.header}</span>
-												<span className="narrow-title">
-													{c.id === "cap" ? l.capShort : c.id === "mom" ? l.momentumShort : l.price}
-												</span>
-											</>
-										) : (
-											<span>{c.header}</span>
-										)}
-										{sorted && (view.transforms.sort.desc ? <ArrowDown /> : <ArrowUp />)}
-									</button>
-									{c.description && <Tip title={c.header} text={c.description} />}
+									<div className="column-title">
+										<button
+											type="button"
+											aria-label={l.sort + " " + c.header}
+											onClick={() => onSortChange(c.id, sorted ? !view.transforms.sort.desc : c.id !== NAME_COLUMN)}
+										>
+											{c.id === "cap" || c.id === "price" || c.id === "mom" ? (
+												<>
+													<span className="wide-title">{c.header}</span>
+													<span className="narrow-title">
+														{c.id === "cap" ? l.capShort : c.id === "mom" ? l.momentumShort : l.price}
+													</span>
+												</>
+											) : (
+												<span>{c.header}</span>
+											)}
+										</button>
+										<ColumnMenu {...props} column={c} />
+									</div>
 								</TableHead>
 							)
 						})}

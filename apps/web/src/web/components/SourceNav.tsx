@@ -61,14 +61,7 @@ export function SourceNav() {
 									to: ".",
 									replace: true,
 									resetScroll: false,
-									search: (prev) => ({
-										...prev,
-										mode: value,
-										columns: undefined,
-										sort: undefined,
-										dir: undefined,
-										only: undefined,
-									}),
+									search: { mode: value },
 								})
 							}}
 						>

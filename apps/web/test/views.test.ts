@@ -5,10 +5,12 @@ import * as Duration from "effect/Duration"
 
 import { isStale } from "#/server/api/handlers.ts"
 import { distribution, evaluate, summary, valuationCutoff } from "#/web/analysis.ts"
+import { readConfiguration, type Configuration } from "#/web/configuration.ts"
 import { csv } from "#/web/csv.ts"
 import { filterRows } from "#/web/filters.ts"
 import { formatPercent, isHighlighted, metricFormat } from "#/web/format.ts"
 import { chartSeries, toPoints, coveredRanges, pickRange, rangeWindow, clip } from "#/web/history.ts"
+import { moveColumn } from "#/web/order.ts"
 import { resolveView, validateTableSearch } from "#/web/search.ts"
 import { shortlist, histogram } from "#/web/shortlist.ts"
 import { TABLES } from "#/web/tables/index.ts"
@@ -47,6 +49,51 @@ describe("staleness", () => {
 })
 
 describe("table view search params", () => {
+	it("inserts new columns in default order and reorders only unlocked slots", () => {
+		const config = { columns: "risk,1y,3m,mom", mode: "simple", locks: { "3m": 1 } } as const
+		const { order, locks } = resolveView(TABLES.mbank, config).output
+		assert.deepStrictEqual(order, ["1m", "3m", "1y", "mom", "risk"])
+		const moved = moveColumn(order, locks, "mom", "1m")
+		assert.deepStrictEqual(moved, ["mom", "3m", "1m", "1y", "risk"])
+		assert.strictEqual(moveColumn(moved, locks, "3m", "1m"), moved)
+		assert.strictEqual(moveColumn(moved, locks, "mom", "3m"), moved)
+		const expanded = resolveView(TABLES.mbank, { ...config, columns: config.columns + ",6m", order: moved.join(",") })
+		assert.deepStrictEqual(expanded.output.order, ["mom", "3m", "6m", "1m", "1y", "risk"])
+	})
+	it("preserves locked positions when the active period changes", () => {
+		const { order } = resolveView(TABLES.mbank, { period: "6m", locks: { "1m": 0 } }).output
+		assert.deepStrictEqual(order, ["1m", "6m", "1y"])
+	})
+	it("validates the whole workspace before replacing saved views", () => {
+		const file: Configuration = {
+			version: 1,
+			source: "mbank",
+			mode: "simple",
+			preferences: { sidebar: true, learned: true, dark: false, pro: false, drag: true },
+			views: {
+				"simple.mbank": {
+					mode: "simple",
+					order: "1y,1m",
+					locks: { "1y": 0 },
+					ranges: { "1m": { min: 3.2 } },
+					category: ["akcyjny"],
+				},
+				"pro.coingecko": {
+					mode: "pro",
+					steps: [{ column: "cap", kind: "min", value: 5000 }],
+					columns: "price,cap",
+					chart: true,
+				},
+			},
+		}
+		assert.deepStrictEqual(readConfiguration(JSON.parse(JSON.stringify(file))), file)
+		assert.isUndefined(readConfiguration({ ...file, preferences: { ...file.preferences, drag: 1 } }))
+		assert.isUndefined(
+			readConfiguration({ ...file, views: { ...file.views, "pro.coingecko": { mode: "pro", columns: "mom" } } }),
+		)
+		assert.isUndefined(readConfiguration({ ...file, views: {} }))
+		assert.isUndefined(readConfiguration({ ...file, version: 2 }))
+	})
 	it("falls back to the source defaults for missing or invalid values", () => {
 		const view = resolveView(TABLES.mbank, validateTableSearch({ sort: "nope", category: "x", threshold: "abc" }))
 		assert.strictEqual(view.period, "1m")
@@ -115,6 +162,15 @@ describe("source filters", () => {
 		metadata: { riskName: "wysokie", umbrella: "Test FIO" },
 	}
 
+	it("combines dates with inclusive ranges at displayed return precision and drops missing values", () => {
+		const row = { ...fund, metrics: { change_1m: 4.999 } }
+		const rows = [row, { ...row, asOf: null }, fund, { ...row, metrics: { change_1m: 5.01 } }]
+		const filter = validateTableSearch({
+			date: fund.asOf,
+			ranges: { "1m": { min: 5, max: 5 }, "1y": { max: "Infinity" } },
+		})
+		assert.deepStrictEqual(filterRows(rows, "all", filter, TABLES.mbank.columns), [row])
+	})
 	it("keeps ranks stable across ties and excludes missing returns", () => {
 		const column = TABLES.mbank.columns.find((c) => c.id === "1m")!
 		const rows = [-2, 1, 1, 4].map((change_1m) => ({ ...fund, metrics: { change_1m } }))
