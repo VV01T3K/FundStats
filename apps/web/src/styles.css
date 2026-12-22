@@ -1171,7 +1171,6 @@ button[data-active="true"],
 	margin-left: auto;
 }
 .facets,
-.studio-pop > .floor,
 .studio-pop > .threshold {
 	border-top: 1px solid var(--border);
 	margin-top: 8px;
@@ -1190,28 +1189,17 @@ button[data-active="true"],
 	height: 15px;
 }
 
-.floor small,
 .columns small {
 	font-weight: 600;
 	margin: 6px 0;
 }
-.floor .segments,
 .columns .segments {
 	width: 100%;
 	font-size: 12px;
 }
-.floor .segments button,
 .columns .segments button {
 	padding-inline: 6px;
 	min-height: 32px;
-}
-.bar .floor {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-}
-.bar .floor small {
-	max-width: 124px;
 }
 .choice-row {
 	margin-bottom: 6px;
@@ -1367,20 +1355,12 @@ table th:first-child:has(~ th:nth-child(9)) {
 	.bar .search {
 		flex: 1 0 100%;
 	}
-	.bar .floor {
-		flex-wrap: wrap;
-		gap: 2px;
-	}
-	.bar .floor small {
-		max-width: none;
-	}
 }
 @container (max-width:720px) {
 	.bar {
 		gap: 7px;
 	}
-	.bar > .segments,
-	.bar .floor {
+	.bar > .segments {
 		width: 100%;
 	}
 	.toolbar {
@@ -1970,12 +1950,6 @@ table tr.outside {
 	}
 	[data-pro="true"] .bar .search {
 		flex-basis: 100%;
-	}
-	.bar .floor {
-		order: 2;
-	}
-	.bar:has(.floor) .search {
-		flex: 1;
 	}
 	.marker {
 		display: none;

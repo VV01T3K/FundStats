@@ -126,7 +126,9 @@ function Editor({ column: c, ...props }: Props) {
 		setBounds(saved ?? {})
 	}
 	const invalid = bounds.min !== undefined && bounds.max !== undefined && bounds.min > bounds.max
-	const key = id === "asOf" ? "date" : id === "ticker" ? "symbol" : "q"
+	// The search box covers names and symbols, and the tabs cover categories, so those columns only sort.
+	const facet = id === "risk" || id === "family" ? id : undefined
+	const filters = numeric || facet || id === "asOf"
 	const active = activeFilters(props).filter((item) => item.id === id)
 	const names = sortLabels(c)
 	function applyRange(next: Bounds) {
@@ -136,7 +138,6 @@ function Editor({ column: c, ...props }: Props) {
 	}
 	function clear() {
 		setBounds({})
-		const facet = id === "category" || id === "family" || id === "risk"
 		update(Object.assign({}, ...active.map((item) => item.clear), facet && { [id]: undefined }))
 	}
 	return (
@@ -160,27 +161,30 @@ function Editor({ column: c, ...props }: Props) {
 					)
 				})}
 			</div>
-			{id === "risk" || id === "category" || id === "family" ? (
-				<FacetList {...props} facet={id} />
+			{facet ? (
+				<FacetList {...props} facet={facet} />
 			) : numeric ? (
 				<Range column={c} rows={rows} bounds={bounds} preview={setBounds} change={applyRange} unit={unit} />
 			) : (
-				<label className="column-text">
-					{id === "asOf" ? l.date : l.find}
-					<input
-						type={id === "asOf" ? "date" : "search"}
-						maxLength={100}
-						value={filter[key] ?? ""}
-						onChange={(e) => update({ [key]: e.target.value || undefined })}
-					/>
-				</label>
+				id === "asOf" && (
+					<label className="column-text">
+						{l.date}
+						<input
+							type="date"
+							value={filter.date ?? ""}
+							onChange={(e) => update({ date: e.target.value || undefined })}
+						/>
+					</label>
+				)
 			)}
 			{invalid && <p role="alert">{l.invalidRange}</p>}
-			<div className="column-footer">
-				<button type="button" className="control" disabled={!active.length && !invalid} onClick={clear}>
-					{l.clearFilter}
-				</button>
-			</div>
+			{filters && (
+				<div className="column-footer">
+					<button type="button" className="control" disabled={!active.length && !invalid} onClick={clear}>
+						{l.clearFilter}
+					</button>
+				</div>
+			)}
 		</>
 	)
 }

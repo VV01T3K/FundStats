@@ -15,7 +15,6 @@ export function canHighlight(step: Step) {
 	)
 }
 
-export type Facet = "category" | "risk" | "family"
 export type Selection = string | string[]
 export function selected(value: Selection | null | undefined): string[] {
 	return !value || value === "all" ? [] : Array.isArray(value) ? value : [value]
@@ -26,12 +25,10 @@ export interface TableSearch {
 	locks?: Locks | undefined
 	ranges?: Record<string, Bounds> | undefined
 	date?: string | undefined
-	symbol?: string | undefined
 	mode?: "simple" | "pro" | undefined
 	family?: Selection | undefined
 	q?: string | undefined
 	risk?: Selection | undefined
-	floor?: number | undefined
 	sort?: string | undefined
 	dir?: "asc" | "desc" | undefined
 	category?: Selection | undefined
@@ -66,7 +63,7 @@ function parseStep(raw: unknown): Step[] {
 
 export function validateTableSearch(raw: Record<string, unknown>): TableSearch {
 	const out: TableSearch = {}
-	for (const key of ["q", "sort", "period", "columns", "rank", "order", "symbol"] as const) {
+	for (const key of ["q", "sort", "period", "columns", "rank", "order"] as const) {
 		const v = text(raw[key])
 		if (v) out[key] = v
 	}
@@ -99,10 +96,8 @@ export function validateTableSearch(raw: Record<string, unknown>): TableSearch {
 	if (raw.dir === "asc" || raw.dir === "desc") out.dir = raw.dir
 	if (raw.only === true) out.only = true
 	if (raw.chart === true) out.chart = true
-	for (const key of ["threshold", "floor"] as const) {
-		const v = typeof raw[key] === "number" ? raw[key] : Number(text(raw[key]))
-		if (Number.isFinite(v) && (key === "floor" ? v > 0 : v >= 0 && v <= 10000)) out[key] = v
-	}
+	const threshold = typeof raw.threshold === "number" ? raw.threshold : Number(text(raw.threshold))
+	if (threshold >= 0 && threshold <= 10000) out.threshold = threshold
 	if (Array.isArray(raw.steps)) out.steps = raw.steps.flatMap(parseStep)
 	return out
 }
@@ -113,7 +108,7 @@ export interface ResolvedView {
 	pro: boolean
 	period: string
 	transforms: {
-		filter: Pick<TableSearch, "q" | "risk" | "family" | "floor" | "date" | "symbol" | "ranges"> & {
+		filter: Pick<TableSearch, "q" | "risk" | "family" | "date" | "ranges"> & {
 			category: Selection | null
 		}
 		rank: string | null
@@ -193,7 +188,7 @@ export function resolveView(config: TableConfig, search: TableSearch): ResolvedV
 		transforms: {
 			filter: config.categories
 				? { category, q: search.q, risk: search.risk, family: search.family, date: search.date, ranges }
-				: { category, q: search.q, floor: search.floor, symbol: search.symbol, ranges },
+				: { category, q: search.q, ranges },
 			rank,
 			steps,
 			only: Boolean(search.only && steps.some(canHighlight)),

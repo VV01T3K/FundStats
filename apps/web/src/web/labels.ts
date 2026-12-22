@@ -182,7 +182,6 @@ export const labels = {
 	date: "Valuation date",
 	dark: "Dark theme",
 	light: "Light theme",
-	marketFloor: "Minimum market cap",
 	returns: "Returns",
 	detail: "Details",
 	back: "Back to",
