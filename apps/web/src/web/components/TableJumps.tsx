@@ -28,9 +28,9 @@ export function TableJumps() {
 		window.scrollTo(0, top)
 	}
 
-	if (!long) return null
+	// Hidden rather than left out: its own height would otherwise decide whether it shows.
 	return (
-		<div role="group" aria-label={l.jumps} className="table-jumps">
+		<div role="group" aria-label={l.jumps} className="table-jumps" style={{ visibility: long ? undefined : "hidden" }}>
 			{previous !== undefined && (
 				<button
 					type="button"

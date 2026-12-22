@@ -1,7 +1,7 @@
 import { writeTabs, type Tab } from "./tabs.ts"
 import { isDark, type Look, packTheme, type Theme } from "./theme.ts"
 
-const options = ["dark", "custom", "sidebar", "learned", "pro", "drag"] as const
+const options = ["light", "custom", "sidebar", "learned", "pro", "drag"] as const
 
 export const storageKey = "fundstats.views.v1"
 
@@ -25,7 +25,7 @@ export const setTabs = (tabs: readonly Tab[]) => save("tabs", writeTabs(tabs).jo
 /** The custom colours themselves are a style on the page, rendered from the preferences. */
 export function setLook(look: Look, theme: Theme | undefined) {
 	setPref("custom", look === "custom")
-	setPref("dark", look === "custom" && theme ? isDark(theme.canvas) : look === "dark")
+	setPref("light", look === "custom" && theme ? !isDark(theme.canvas) : look === "light")
 	if (theme) save("theme", packTheme(theme))
 }
 
