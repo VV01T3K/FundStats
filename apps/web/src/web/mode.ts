@@ -4,16 +4,19 @@ import { createIsomorphicFn } from "@tanstack/react-start"
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react"
 
 import { hasViewSettings, parseViews, viewSession, withView, type Configuration, type Views } from "./configuration.ts"
-import { setPref, setTabs, storageKey } from "./prefs.ts"
+import { setLook, setPref, setTabs, storageKey } from "./prefs.ts"
 import type { TableSearch } from "./search.ts"
 import { sourceParams } from "./sources.ts"
 import { readTabs, writeTabs, type Tab } from "./tabs.ts"
+import { type Look, type Theme, unpackTheme } from "./theme.ts"
 
 function read(cookie: (name: string) => string | undefined) {
 	const prefs = cookie("prefs")?.split(".") ?? []
 	const views: Views = { ...parseViews(cookie("fs-simple") ?? "{}"), ...parseViews(cookie("fs-pro") ?? "{}") }
 	const tabs = readTabs(cookie("tabs")?.split(".") ?? [])
-	return { pro: prefs.includes("pro"), drag: prefs.includes("drag"), tabs, views }
+	const theme = unpackTheme(cookie("theme"))
+	const look: Look = theme && prefs.includes("custom") ? "custom" : prefs.includes("dark") ? "dark" : "light"
+	return { pro: prefs.includes("pro"), drag: prefs.includes("drag"), look, theme, tabs, views }
 }
 
 function clientCookie(name: string) {
@@ -90,7 +93,11 @@ export function useMode() {
 		setTabs(tabs)
 		save({ ...preferred, tabs })
 	}
-	return { mode, preferred, save, changeMode, saveTabs }
+	function saveLook(look: Look, theme: Theme | undefined) {
+		setLook(look, theme)
+		save({ ...preferred, look, theme })
+	}
+	return { mode, preferred, save, changeMode, saveTabs, saveLook }
 }
 
 export function useDisplay(source: SourceId, query: TableSearch) {
@@ -118,6 +125,8 @@ export function useDisplay(source: SourceId, query: TableSearch) {
 			mode,
 			preferences: {
 				dark: classes.contains("dark"),
+				custom: preferred.look === "custom",
+				...(preferred.theme && { theme: preferred.theme }),
 				sidebar: classes.contains("sidebar"),
 				learned: classes.contains("learned"),
 				pro: preferred.pro,
@@ -128,11 +137,14 @@ export function useDisplay(source: SourceId, query: TableSearch) {
 		}
 	}
 	function restore(config: Configuration) {
-		const { pro, drag } = config.preferences
+		const { pro, drag, dark, custom } = config.preferences
+		const theme = config.preferences.theme ?? preferred.theme
+		const look = custom && theme ? "custom" : dark ? "dark" : "light"
 		const tabs = config.preferences.tabs ? readTabs(config.preferences.tabs) : preferred.tabs
-		persist(config.views, { pro, drag, tabs })
+		persist(config.views, { pro, drag, look, theme, tabs })
+		setLook(look, theme)
 		setTabs(tabs)
-		for (const key of ["dark", "sidebar", "learned", "pro", "drag"] as const) setPref(key, config.preferences[key])
+		for (const key of ["sidebar", "learned", "pro", "drag"] as const) setPref(key, config.preferences[key])
 	}
 	return { search: session.search, shared: session.shared, mode, edit, keep, personalQuery, snapshot, restore }
 }

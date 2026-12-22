@@ -5,6 +5,7 @@ import { validateTableSearch, type TableSearch } from "./search.ts"
 import { sourceOrder } from "./sources.ts"
 import { getTable } from "./tables/index.ts"
 import { fields, isSigned } from "./tables/types.ts"
+import { readTheme, type Theme } from "./theme.ts"
 
 type Mode = NonNullable<TableSearch["mode"]>
 export type Views = Partial<Record<`${Mode}.${SourceId}`, TableSearch>>
@@ -12,8 +13,17 @@ export interface Configuration {
 	version: 1
 	source: SourceId
 	mode: Mode
-	/** Files from before tabs could be changed have no `tabs`. */
-	preferences: { dark: boolean; sidebar: boolean; learned: boolean; pro: boolean; drag: boolean; tabs?: string[] }
+	/** Older files have no `tabs`, `custom` or `theme`. */
+	preferences: {
+		dark: boolean
+		sidebar: boolean
+		learned: boolean
+		pro: boolean
+		drag: boolean
+		tabs?: string[]
+		custom?: boolean
+		theme?: Theme
+	}
 	views: Views
 }
 
@@ -105,13 +115,16 @@ export function readConfiguration(raw: unknown): { config: Configuration; droppe
 	if (!record(raw) || raw.version !== 1 || typeof raw.source !== "string") return
 	const { mode, preferences } = raw
 	if ((mode !== "simple" && mode !== "pro") || !record(preferences)) return
-	const { dark, sidebar, learned, pro, drag, tabs } = preferences
+	const { dark, sidebar, learned, pro, drag, tabs, custom } = preferences
+	const theme = readTheme(preferences.theme)
 	if (
 		typeof dark !== "boolean" ||
 		typeof sidebar !== "boolean" ||
 		typeof learned !== "boolean" ||
 		typeof pro !== "boolean" ||
 		typeof drag !== "boolean" ||
+		!(custom === undefined || typeof custom === "boolean") ||
+		(preferences.theme !== undefined && !theme) ||
 		!(tabs === undefined || (Array.isArray(tabs) && tabs.every((tab) => typeof tab === "string")))
 	)
 		return
@@ -129,7 +142,16 @@ export function readConfiguration(raw: unknown): { config: Configuration; droppe
 			version: 1,
 			source,
 			mode,
-			preferences: { dark, sidebar, learned, pro, drag, ...(known && { tabs: known }) },
+			preferences: {
+				dark,
+				sidebar,
+				learned,
+				pro,
+				drag,
+				...(known && { tabs: known }),
+				...(custom !== undefined && { custom }),
+				...(theme && { theme }),
+			},
 			views,
 		},
 		dropped: !Equal.equals(raw.views, views) || known?.length !== tabs?.length,
