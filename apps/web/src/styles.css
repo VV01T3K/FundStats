@@ -1531,7 +1531,8 @@ button[data-active="true"],
 .step .stops {
 	margin-top: -2px;
 }
-@container rule (min-width: 640px) {
+/* Narrower than this, a filter’s eight marks would not fit beside the rest. */
+@container rule (min-width: 740px) {
 	.step {
 		display: grid;
 		grid-template-columns: 235px 330px minmax(0, 1fr) 32px;
@@ -1553,7 +1554,7 @@ button[data-active="true"],
 		grid-column: 4;
 	}
 }
-@container rule (min-width: 640px) and (max-width: 860px) {
+@container rule (min-width: 740px) and (max-width: 910px) {
 	.step {
 		grid-template-columns: 190px 200px minmax(0, 1fr) 32px;
 		gap: 0 12px;
