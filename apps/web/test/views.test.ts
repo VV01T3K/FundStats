@@ -218,6 +218,8 @@ describe("table view search params", () => {
 			dropped: true,
 		})
 		assert.isUndefined(readConfiguration({ ...file, views: { ...file.views, "pro.retired": { mode: "simple" } } }))
+		assert.isUndefined(readConfiguration({ ...file, views: { ...file.views, pro: { mode: "pro" } } }))
+		assert.isUndefined(readConfiguration({ ...file, views: { ...file.views, "bogus.mbank": { mode: "bogus" } } }))
 	})
 	it("validates the workspace structure before replacing saved views", () => {
 		const file: Configuration = {

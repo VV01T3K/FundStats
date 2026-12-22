@@ -115,7 +115,8 @@ export function readConfiguration(raw: unknown): { config: Configuration; droppe
 		return
 	if (!record(raw.views) || !Object.hasOwn(raw.views, `${mode}.${raw.source}`)) return
 	for (const [key, view] of Object.entries(raw.views)) {
-		if (!record(view) || view.mode !== key.split(".", 1)[0]) return
+		const keyMode = /^(simple|pro)\../.exec(key)?.[1]
+		if (!keyMode || !record(view) || view.mode !== keyMode) return
 	}
 	// A retired source leaves old views behind; those are skipped like retired columns.
 	const views = readViews(raw.views)
