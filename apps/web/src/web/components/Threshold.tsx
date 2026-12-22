@@ -32,10 +32,14 @@ function positionOf(points: readonly number[], n: number) {
 }
 
 /** The value at a position between two stops, rounded to what the measure can show. */
-function between(points: readonly number[], position: number, { step, column }: Stage) {
+function between(points: readonly number[], position: number, end: number, home: number, { step, column }: Stage) {
 	const low = Math.floor(position)
 	if (low === position) return points[low]!
-	if (!Number.isFinite(points[low]! + points[low + 1]!)) return points[Math.round(position)]!
+	if (!Number.isFinite(points[low]! + points[low + 1]!)) {
+		// Between a mark and "no limit" an end opens outward, unless it came from a value in there and moves back in.
+		const inward = home > low && home < low + 1 && (end ? position < home : position > home)
+		return points[low + (inward ? 1 - end : end)]!
+	}
 	const n = points[low]! + (points[low + 1]! - points[low]!) * (position - low)
 	if (isCount(step.kind) || column.format === "risk" || column.id === "marketRank") return Math.round(n)
 	return isSigned(column) ? Math.round(n * 10) / 10 : Number(n.toPrecision(3))
@@ -78,22 +82,31 @@ export function Threshold({
 	const { column, step } = stage
 	const last = points.length - 1
 	const pointer = useRef<number>(undefined)
-	const [held, setHeld] = useState<{ revision: string; from: string; positions: number[] }>()
+	const [held, setHeld] = useState<{ revision: string; from: readonly number[]; positions: number[] }>()
 	const drag = held?.revision === revision ? held : undefined
 	const [used, setUsed] = useState(false)
 	const [typed, setTyped] = useState<{ end: number; text: string }>()
 	const exact = unlocked || saved.some((n) => !points.includes(n))
-	const at = (position: number) => (exact ? between(points, position, stage) : points[Math.round(position)]!)
-	const values = drag ? drag.positions.map(at) : saved
-	const positions = drag?.positions ?? values.map((n) => positionOf(points, n))
+	// While a drag previews its values, what it started from is still what an end that has not moved keeps.
+	const start = drag?.from ?? saved
+	const home = start.map((n) => positionOf(points, n))
+	/** An end that has not moved keeps its value, which the scale may only show roughly. */
+	const at = (position: number, end: number) =>
+		position === home[end]
+			? start[end]!
+			: exact
+				? between(points, position, end, home[end]!, stage)
+				: points[Math.round(position)]!
+	const positions = drag?.positions ?? home
+	const values = drag ? positions.map(at) : saved
 	const range = values.length > 1
 	const [low, high] = range ? [positions[0]!, positions[1]!] : [0, positions[0]!]
 	/** The lower end cannot sit on "no upper limit", nor the upper end on "no lower limit". */
 	const reach = (next: readonly number[]) =>
 		range
 			? [
-					Math.min(next[0]!, points[last] === Infinity ? last - 1 : last),
-					Math.max(next[1]!, points[0] === -Infinity ? 1 : 0),
+					Math.min(next[0]!, points[last] === Infinity ? Math.max(last - 1, home[0]!) : last),
+					Math.max(next[1]!, points[0] === -Infinity ? Math.min(1, home[1]!) : 0),
 				]
 			: [...next]
 	const unit = column.format === "percent" && !isCount(step.kind) ? "%" : ""
@@ -131,24 +144,26 @@ export function Threshold({
 		if (end < 0) return
 		let p = next[end]!
 		const direction = Math.sign(p - positions[end]!)
-		let n = at(p)
+		let n = at(p, end)
 		while (n === values[end] && p > 0 && p < last) {
 			p = Math.min(last, Math.max(0, p + direction * 0.02))
-			n = at(reach(next.with(end, p))[end]!)
+			n = at(reach(next.with(end, p))[end]!, end)
 		}
-		change(next.map((position, i) => (i === end ? n : at(position))))
+		change(next.map((position, i) => (i === end ? n : at(position, i))))
 	}
 	function release(event: PointerEvent) {
 		if (event.pointerId !== pointer.current) return
 		pointer.current = undefined
 		setHeld(undefined)
-		if (drag && event.type === "pointerup" && String(values) !== drag.from) change([...values])
+		if (drag && event.type === "pointerup" && String(values) !== String(drag.from)) change([...values])
 		else preview(undefined)
 	}
 	/** Moves the end nearest to a mark, the same one a press on the track moves. */
 	function pick(index: number) {
-		const end = range && Math.abs(index - high) < Math.abs(index - low) ? 1 : 0
-		change(reach(positions.with(end, index)).map((position, i) => (i === end ? at(position) : values[i]!)))
+		const end = range && (index > high || Math.abs(index - high) < Math.abs(index - low)) ? 1 : 0
+		change(
+			reach(positions.with(end, index)).map((position, i) => (i === end ? points[Math.round(position)]! : values[i]!)),
+		)
 	}
 	const ends = range ? [l.minimum, l.maximum] : [undefined]
 	const titled = (end: number) => (ends[end] ? name + " · " + ends[end] : name)
@@ -237,7 +252,7 @@ export function Threshold({
 						pointer.current = e.pointerId
 						setUsed(true)
 						if (exact) unlock(true)
-						setHeld({ revision, from: String(saved), positions })
+						setHeld({ revision, from: saved, positions })
 					}}
 					onValueChange={slide}
 					onPointerUp={release}

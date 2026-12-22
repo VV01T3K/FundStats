@@ -523,6 +523,32 @@ describe("source filters", () => {
 			{ column: "1y", kind: "range", max: 3 },
 		])
 	})
+	it("turns ranges saved in Pro into cards that filter first, and keeps the percentile's", () => {
+		const query = { mode: "pro", ranges: { "1y": { min: 10 }, rank: { min: 50 } }, rank: "1y" } as const
+		const { search } = viewSession({}, "mbank", "pro", query)
+		assert.deepStrictEqual(search.ranges, { rank: { min: 50 } })
+		assert.deepStrictEqual(search.steps, [
+			{ column: "1y", kind: "range", min: 10 },
+			{ column: "1y", kind: "range", min: 10 },
+			{ column: "mom", kind: "first", value: 5 },
+			{ column: "period", kind: "above", value: 5 },
+		])
+		assert.deepStrictEqual(viewSession({}, "mbank", "pro", search).search, search)
+		const saved = withView({}, "mbank", "pro", { ...query, steps: [] })["pro.mbank"]
+		assert.deepStrictEqual(saved?.steps, [{ column: "1y", kind: "range", min: 10 }])
+		const simple = { mode: "simple", ranges: { "1y": { min: 10 } } } as const
+		assert.deepStrictEqual(viewSession({}, "mbank", "simple", simple).search, simple)
+	})
+	it("a filter without limits leaves the rows just outside a rank in place", () => {
+		const steps = [
+			{ kind: "first", column: "1m", value: 2 },
+			{ kind: "range", column: "1m" },
+		] as const
+		const view = resolveView(TABLES.mbank, { mode: "pro", steps: [...steps] })
+		const result = applyRules(TABLES.mbank, view, sample)
+		assert.deepStrictEqual(result.outside, sample.slice(2, 4))
+		assert.strictEqual(result.boundary?.index, 0)
+	})
 	it("counts every value on a scale whose ends have no limit", () => {
 		const view = resolveView(TABLES.mbank, { mode: "pro", steps: [{ kind: "range", column: "1m", min: 0, max: 20 }] })
 		const rows = [-60, -10, 0, 20, 40, 95].map((change_1m) => ({ ...fund, metrics: { change_1m } }))

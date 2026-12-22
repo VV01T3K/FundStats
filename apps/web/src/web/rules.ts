@@ -35,14 +35,15 @@ export function applyRules(config: TableConfig, view: ResolvedView, input: Snaps
 		let count = 0
 		if (step.kind === "range") {
 			// Without a limit on either end nothing is asked of the value, so a missing one stays too.
-			if (step.min !== undefined || step.max !== undefined)
+			if (step.min !== undefined || step.max !== undefined) {
 				rows = rows.filter((row) => {
 					const n = column.value(row)
 					return n !== null && within(signed ? roundedChange(n) : n, step)
 				})
+				boundary = undefined
+				outside = []
+			}
 			count = rows.length
-			boundary = undefined
-			outside = []
 		} else if (step.kind === "first" || step.kind === "last") {
 			const dir = step.kind === "first" ? -1 : 1
 			const ranked = rows
