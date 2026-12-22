@@ -73,7 +73,7 @@ function SourceTablePage() {
 					<h1>
 						{info.name} {config.categories ? l.funds : l.coins}
 					</h1>
-					<SourceStatusBar status={data.source} />
+					<SourceStatusBar status={data.source} total={data.rows.length} />
 				</div>
 				<div className="actions">
 					<ExportMenu

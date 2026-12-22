@@ -5,13 +5,16 @@ import { arrange, type Locks } from "./order.ts"
 import { fields, isSigned, type TableConfig } from "./tables/types.ts"
 
 export type Rule = { kind: keyof typeof labels.rules; value: number }
-export type Step = { column: string; kind: Rule["kind"] | "min" | "max" | "first" | "last"; value: number }
+export type Bounds = { min?: number; max?: number }
+export type Step =
+	| { column: string; kind: Rule["kind"] | "first" | "last"; value: number }
+	/** A filter. A missing end has no limit. */
+	| ({ column: string; kind: "range" } & Bounds)
 export const isRank = (kind: Step["kind"]) => kind === "first" || kind === "last"
-export const isFilter = (kind: Step["kind"]) => kind === "min" || kind === "max"
 export const isCount = (kind: Step["kind"]) => isRank(kind) || kind === "top" || kind === "bottom"
 export function canHighlight(step: Step) {
 	return (
-		!isRank(step.kind) && !isFilter(step.kind) && step.kind !== "off" && !(step.kind === "move" && step.value === 0)
+		!isRank(step.kind) && step.kind !== "range" && step.kind !== "off" && !(step.kind === "move" && step.value === 0)
 	)
 }
 
@@ -19,7 +22,6 @@ export type Selection = string | string[]
 export function selected(value: Selection | null | undefined): string[] {
 	return !value || value === "all" ? [] : Array.isArray(value) ? value : [value]
 }
-export type Bounds = { min?: number; max?: number }
 export interface TableSearch {
 	order?: string | undefined
 	locks?: Locks | undefined
@@ -45,19 +47,23 @@ export interface TableSearch {
 
 const text = (v: unknown) => (typeof v === "string" && v.length > 0 && v.length <= 128 ? v : undefined)
 
+function parseBounds({ min, max }: Record<string, unknown>): Bounds {
+	return {
+		...(typeof min === "number" && Number.isFinite(min) && { min }),
+		...(typeof max === "number" && Number.isFinite(max) && { max }),
+	}
+}
+
 function parseStep(raw: unknown): Step[] {
 	if (!raw || typeof raw !== "object") return []
-	const { column, kind, value } = raw as Record<string, unknown>
-	if (
-		!text(column) ||
-		typeof column !== "string" ||
-		typeof value !== "number" ||
-		!Number.isFinite(value) ||
-		typeof kind !== "string"
-	)
-		return []
-	if (!["min", "max", "first", "last"].includes(kind) && !Object.hasOwn(labels.rules, kind)) return []
-	const action = kind as Step["kind"]
+	const { column, kind, value, ...rest } = raw as Record<string, unknown>
+	if (!text(column) || typeof column !== "string" || typeof kind !== "string") return []
+	if (kind === "range") return [{ column, kind, ...parseBounds(rest) }]
+	// Views saved before a filter had two ends hold one of them as its kind.
+	if (kind === "min" || kind === "max") return [{ column, kind: "range", ...parseBounds({ [kind]: value }) }]
+	if (typeof value !== "number" || !Number.isFinite(value)) return []
+	if (!["first", "last"].includes(kind) && !Object.hasOwn(labels.rules, kind)) return []
+	const action = kind as Rule["kind"] | "first" | "last"
 	if (isCount(action) && (!Number.isSafeInteger(value) || value < 1)) return []
 	if (action === "move" && value < 0) return []
 	return [{ column, kind: action, value }]
@@ -84,10 +90,7 @@ export function validateTableSearch(raw: Record<string, unknown>): TableSearch {
 	if (raw.ranges && typeof raw.ranges === "object" && !Array.isArray(raw.ranges)) {
 		const entries = Object.entries(raw.ranges).flatMap(([id, range]) => {
 			if (!range || typeof range !== "object") return []
-			const { min, max } = range as Record<string, unknown>
-			const bounds: Bounds = {}
-			if (typeof min === "number" && Number.isFinite(min)) bounds.min = min
-			if (typeof max === "number" && Number.isFinite(max)) bounds.max = max
+			const bounds = parseBounds(range as Record<string, unknown>)
 			return bounds.min !== undefined || bounds.max !== undefined ? [[id, bounds] as const] : []
 		})
 		if (entries.length) out.ranges = Object.fromEntries(entries)
@@ -147,12 +150,12 @@ export function resolveView(config: TableConfig, search: TableSearch): ResolvedV
 	const simple: Step = { kind: "move", column: "period", value: threshold }
 	const defaults: Step[] = config.categories
 		? [
-				{ kind: "min", column: "1y", value: 10 },
+				{ kind: "range", column: "1y", min: 10 },
 				{ kind: "first", column: "mom", value: 5 },
 				{ kind: "above", column: "period", value: threshold },
 			]
 		: [
-				{ kind: "min", column: "cap", value: 1e8 },
+				{ kind: "range", column: "cap", min: 1e8 },
 				{ kind: "first", column: "period", value: 5 },
 				{ kind: "above", column: "period", value: threshold },
 			]

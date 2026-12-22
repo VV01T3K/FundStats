@@ -130,7 +130,7 @@ export function Toolbar({
 			{view.pro ? (
 				<Rules stages={stages} preview={preview} {...props} />
 			) : (
-				stage && (
+				stage?.step.kind === "move" && (
 					<>
 						<div className="quick">
 							<div className="look">
@@ -150,7 +150,8 @@ export function Toolbar({
 								<Threshold
 									bins={false}
 									stage={stage}
-									stops={config.stops}
+									values={[stage.step.value]}
+									points={config.stops}
 									label={
 										<strong>
 											<Highlighter />
@@ -162,8 +163,8 @@ export function Toolbar({
 									revision={JSON.stringify(view.transforms.steps)}
 									unlocked={unlocked}
 									unlock={unlock}
-									change={(n) => update(highlight(n))}
-									preview={(n) => preview(n === undefined ? undefined : highlight(n))}
+									change={([n]) => update(highlight(n!))}
+									preview={(values) => preview(values && highlight(values[0]!))}
 								/>
 							</div>
 						</div>

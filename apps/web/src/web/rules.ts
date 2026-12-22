@@ -2,43 +2,60 @@ import type { SnapshotRow } from "@fundstats/shared/api"
 
 import { distribution, evaluate } from "./analysis.ts"
 import { roundedChange } from "./format.ts"
-import { isCount, type ResolvedView } from "./search.ts"
+import { labels as l } from "./labels.ts"
+import { type Bounds, isCount, type ResolvedView, type Step } from "./search.ts"
 import { isSigned, type TableConfig } from "./tables/types.ts"
+
+const within = (n: number, { min = -Infinity, max = Infinity }: Bounds) => n >= min && n <= max
+
+export const groups = [
+	{ label: l.filterStep, kinds: ["range"] },
+	{ label: l.rankStep, kinds: ["first", "last"] },
+	{ label: l.highlightStep, kinds: ["above", "move", "top", "bottom", "scale"] },
+] as const
+
+/** A new step, with a value that suits its measure. A filter starts without limits, so adding one hides nothing. */
+export function makeStep(config: TableConfig, kind: Step["kind"], column: string): Step {
+	const { format } = config.columns.find((c) => c.id === column)!
+	if (kind === "range") return { kind, column }
+	const value = isCount(kind) ? 5 : format === "cap" ? 1e8 : format === "risk" ? 3 : config.defaultThreshold
+	return { kind, column, value }
+}
 
 export function applyRules(config: TableConfig, view: ResolvedView, input: SnapshotRow[]) {
 	const marks = new Map<SnapshotRow, Map<string, number | true>>()
 	let rows = input
 	let outside: SnapshotRow[] = []
-	let boundary = -1
+	let boundary = undefined as { index: number; step: Extract<Step, { value: number }> } | undefined
 	const stages = view.transforms.steps.map((step, index) => {
 		const column = config.columns.find((c) => c.id === step.column)!
 		const signed = isSigned(column)
 		const before = rows.length
 		const stats = distribution(rows, column)
 		let count = 0
-		const { kind, value } = step
-		if (kind === "min" || kind === "max") {
-			rows = rows.filter((row) => {
-				const raw = column.value(row)
-				if (raw === null) return false
-				const n = signed ? roundedChange(raw) : raw
-				return kind === "min" ? n >= value : n <= value
-			})
+		if (step.kind === "range") {
+			// Without a limit on either end nothing is asked of the value, so a missing one stays too.
+			if (step.min !== undefined || step.max !== undefined) {
+				rows = rows.filter((row) => {
+					const n = column.value(row)
+					return n !== null && within(signed ? roundedChange(n) : n, step)
+				})
+				boundary = undefined
+				outside = []
+			}
 			count = rows.length
-			boundary = -1
-			outside = []
-		} else if (kind === "first" || kind === "last") {
-			const dir = kind === "first" ? -1 : 1
+		} else if (step.kind === "first" || step.kind === "last") {
+			const dir = step.kind === "first" ? -1 : 1
 			const ranked = rows
 				.filter((r) => column.value(r) !== null)
 				.sort((a, b) => dir * (column.value(a)! - column.value(b)!) || a.instrumentId - b.instrumentId)
-			rows = ranked.slice(0, value)
-			outside = ranked.slice(value, value + 2)
-			boundary = index
+			rows = ranked.slice(0, step.value)
+			outside = ranked.slice(step.value, step.value + 2)
+			boundary = { index, step }
 			count = rows.length
 		} else {
 			for (const row of rows) {
-				const match = evaluate(column.value(row), { kind, value }, stats, column.format)
+				const match = evaluate(column.value(row), { kind: step.kind, value: step.value }, stats, column.format)
 				if (match === false) continue
 				const highlights = marks.get(row) ?? new Map<string, number | true>()
 				if (highlights.get(column.id) !== true) highlights.set(column.id, match)
@@ -66,8 +83,16 @@ export function applyRules(config: TableConfig, view: ResolvedView, input: Snaps
 
 export type Stage = ReturnType<typeof applyRules>["stages"][number]
 
-export function histogram(stage: Stage, stops: readonly number[]) {
+export function histogram(stage: Stage, points: readonly number[]) {
 	const { step, values } = stage
+	// An end without a limit reaches as far as the values do.
+	const stops = points.map((n, i) =>
+		n === -Infinity
+			? Math.min(points[i + 1]!, values[0]!)
+			: n === Infinity
+				? Math.max(points[i - 1]!, values.at(-1)!)
+				: n,
+	)
 	const count = (stops.length - 1) * 5
 	const bins = Array.from({ length: count }, (_, bin) => ({ bin, total: 0, matched: 0 }))
 	const ranks = isCount(step.kind)
@@ -86,8 +111,8 @@ export function histogram(stage: Stage, stops: readonly number[]) {
 		// Rank highlights include ties. The stage count already reflects that choice.
 		const matched = ranks
 			? v <= stage.count
-			: step.kind === "max"
-				? i < stage.count
+			: step.kind === "range"
+				? within(n, step)
 				: step.kind === "move"
 					? step.value > 0 && v >= step.value
 					: i >= values.length - stage.count

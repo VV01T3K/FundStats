@@ -1338,6 +1338,24 @@ button[data-active="true"],
 .value[data-wide="true"] {
 	width: 164px;
 }
+/* Two ends take what the count leaves them, and the count keeps its width as it changes. */
+.reading[data-range="true"] .value {
+	flex: 1;
+	min-width: 0;
+}
+.reading[data-range="true"] small {
+	min-width: 100px;
+}
+.value i {
+	padding-left: 9px;
+	color: var(--muted-foreground);
+	font-style: normal;
+	font-weight: 500;
+}
+.value input::placeholder {
+	color: var(--muted-foreground);
+	font-weight: 500;
+}
 .value:focus-within {
 	border-color: var(--primary);
 }
@@ -1373,51 +1391,80 @@ button[data-active="true"],
 	height: 15px;
 }
 .rules-title,
-.rules-title > div {
+.progression,
+.progression span {
 	display: flex;
 	align-items: center;
-	gap: 8px;
 }
 .rules-title {
-	flex-wrap: wrap;
+	gap: 8px;
+	margin-bottom: 12px;
+}
+.rules-title:last-child {
+	margin-bottom: 0;
 }
 .rules-title h2 {
 	font-size: 21px;
 }
-.rules-title > div {
-	margin-left: 8px;
-}
 .rules-title .control {
-	height: 36px;
-	padding: 0 13px 0 9px;
+	flex: none;
+	height: 38px;
+	margin-left: auto;
+}
+.progression {
+	flex-wrap: wrap;
+	gap: 4px;
+	color: var(--muted-foreground);
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+}
+.progression span {
 	gap: 5px;
 }
-.rules-title .control svg {
-	width: 16px;
-	color: var(--primary);
+/* A count keeps its room as it changes, so the ones after it stay put. */
+.progression b {
+	font-weight: inherit;
+	text-align: right;
 }
+.progression svg {
+	width: 15px;
+}
+/* One strip. Up to three rules share it side by side, each a third of the full width. */
 .rule-list {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(315px, 100%), 1fr));
-	gap: 10px;
-	margin-top: 12px;
+	overflow: hidden;
+	border-radius: 12px;
+	background: var(--muted);
 }
-/* From the fourth rule on, each takes one line, so the list still reads from top to bottom. */
-.rule-list[data-rows="true"] {
-	grid-template-columns: 1fr;
-	gap: 6px;
+@container (min-width: 981px) {
+	.rule-list[data-rows="false"] {
+		grid-template-columns: repeat(var(--rules), 1fr);
+		width: calc(100% / 3 * var(--rules));
+	}
 }
 .rule {
 	container: rule / inline-size;
-	border-radius: 12px;
 	background: var(--muted);
+	box-shadow:
+		-1px 0 var(--border),
+		0 -1px var(--border);
 }
 .rule[data-mark="true"] {
 	--primary: var(--marker);
 }
+.rule[data-dragging="true"] {
+	border-radius: 12px;
+}
 .step {
 	position: relative;
+	display: flex;
+	flex-direction: column;
+	height: 100%;
 	padding: 12px 18px 10px;
+}
+/* The sliders of cards side by side share a line, whatever stands above them. */
+.step > .threshold {
+	margin-top: auto;
 }
 .step-head {
 	display: flex;
@@ -1484,7 +1531,8 @@ button[data-active="true"],
 .step .stops {
 	margin-top: -2px;
 }
-@container rule (min-width: 640px) {
+/* Narrower than this, a filter’s eight marks would not fit beside the rest. */
+@container rule (min-width: 740px) {
 	.step {
 		display: grid;
 		grid-template-columns: 235px 330px minmax(0, 1fr) 32px;
@@ -1506,7 +1554,7 @@ button[data-active="true"],
 		grid-column: 4;
 	}
 }
-@container rule (min-width: 640px) and (max-width: 860px) {
+@container rule (min-width: 740px) and (max-width: 910px) {
 	.step {
 		grid-template-columns: 190px 200px minmax(0, 1fr) 32px;
 		gap: 0 12px;
@@ -1848,6 +1896,9 @@ table tr.outside {
 		order: 2;
 		width: 100%;
 	}
+	.progression {
+		display: none;
+	}
 	.step-up span {
 		display: none;
 	}
@@ -1861,18 +1912,11 @@ table tr.outside {
 	.summary [role="status"] {
 		flex: 1 0 45%;
 	}
+	.rules-title {
+		margin-bottom: 8px;
+	}
 	.rules-title h2 {
 		font-size: 18px;
-	}
-	.rules-title,
-	.rules-title > div {
-		gap: 5px;
-		margin: 0;
-	}
-	.rules-title .control {
-		padding: 0 9px 0 6px;
-		gap: 3px;
-		font-size: 13px;
 	}
 	.step {
 		padding: 8px 12px 6px;

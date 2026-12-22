@@ -32,8 +32,10 @@ and `TableActiveFilters.tsx`. Take the idea, not the exact behaviour.
 
 ## Rules (Pro)
 
-- The section is called Rules. One line holds its name and a button for each kind: Filter, Rank, Highlight. No placeholders.
-- Up to three rules are cards side by side. From the fourth on, each rule takes one line.
+- The section is called Rules. Its title line holds the count after each rule ("257 funds › 73 pass › 5 kept") and one "Add control" button. No row of add buttons and no placeholders.
+- A column's menu does not add rules. It keeps its own range slider.
+- A filter is one slider with two handles. A handle on Any sets no limit. A new filter starts with both on Any, so it hides nothing.
+- Rules share one strip, not separate cards. Up to three sit side by side, with their sliders on one line, and one or two do not stretch. From the fourth on, each takes one line.
 - The slider's thumb follows the pointer, but the value only ever shows a mark on the scale, the one it will snap to.
 - A lock beside the value opens it to any exact number. Locking it again snaps to the nearest mark. Simple's slider works the same way.
 

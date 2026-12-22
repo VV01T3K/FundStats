@@ -21,7 +21,7 @@ import { formatCap, formatPercent, isHighlighted, metricFormat } from "#/web/for
 import { chartSeries, toPoints, coveredRanges, pickRange, rangeWindow, clip } from "#/web/history.ts"
 import { moveColumn } from "#/web/order.ts"
 import { applyRules, histogram } from "#/web/rules.ts"
-import { periodChange, resolveView, type TableSearch, validateTableSearch } from "#/web/search.ts"
+import { periodChange, resolveView, type Step, type TableSearch, validateTableSearch } from "#/web/search.ts"
 import { TABLES } from "#/web/tables/index.ts"
 import { readTabs, writeTabs } from "#/web/tabs.ts"
 
@@ -165,7 +165,7 @@ describe("table view search params", () => {
 			"pro.mbank": {
 				mode: "pro",
 				steps: [
-					{ column: "renamed", kind: "min", value: 5 },
+					{ column: "renamed", kind: "range", min: 5 },
 					{ column: "mom", kind: "above", value: 1 },
 				],
 			},
@@ -224,7 +224,7 @@ describe("table view search params", () => {
 	it("keeps only the columns that the period or a rule needs", () => {
 		const simple = resolveView(TABLES.mbank, { period: "3y", columns: "1y" }).output
 		assert.deepStrictEqual(simple.order, ["3y", "1y"])
-		const steps = [{ kind: "min", column: "1y", value: 10 }] as const
+		const steps = [{ kind: "range", column: "1y", min: 10 }] as const
 		const pro = resolveView(TABLES.mbank, { mode: "pro", period: "1m", columns: "risk", steps: [...steps] })
 		assert.sameMembers(pro.output.order, ["1y", "risk"])
 		assert.strictEqual(pro.transforms.sort.id, "1y")
@@ -299,7 +299,7 @@ describe("table view search params", () => {
 				},
 				"pro.coingecko": {
 					mode: "pro",
-					steps: [{ column: "cap", kind: "min", value: 5000 }],
+					steps: [{ column: "cap", kind: "range", min: 5000 }],
 					columns: "price,cap",
 					chart: true,
 				},
@@ -323,7 +323,7 @@ describe("table view search params", () => {
 		assert.strictEqual(view.period, "1m")
 		assert.strictEqual(view.transforms.filter.category, "all")
 		assert.deepStrictEqual(view.output.columns, ["1m", "1y"])
-		assert.strictEqual(view.transforms.steps[0]?.value, 5)
+		assert.deepStrictEqual(view.transforms.steps, [{ kind: "move", column: "1m", value: 5 }])
 	})
 
 	it("starts with a period highlight and offers ordered rules for every source", () => {
@@ -335,7 +335,7 @@ describe("table view search params", () => {
 			])
 			assert.deepStrictEqual(
 				pro.transforms.steps.map((s) => s.kind),
-				["min", "first", "above"],
+				["range", "first", "above"],
 			)
 			assert.include(config.stops, config.defaultThreshold)
 			assert.include(pro.output.columns, pro.period)
@@ -379,8 +379,8 @@ describe("table view search params", () => {
 		}
 	})
 	it("round-trips an ordered list, including repeated measures, a market rank and an empty list", () => {
-		const steps = [
-			{ column: "marketRank", kind: "max", value: 100 },
+		const steps: Step[] = [
+			{ column: "marketRank", kind: "range", max: 100 },
 			{ column: "period", kind: "move", value: 15 },
 			{ column: "period", kind: "bottom", value: 5 },
 		]
@@ -400,7 +400,7 @@ describe("table view search params", () => {
 		const view = resolveView(TABLES.coingecko, validateTableSearch({ period: "7d", threshold: "20" }))
 		assert.strictEqual(view.transforms.sort.id, "7d")
 		assert.strictEqual(view.period, "7d")
-		assert.strictEqual(view.transforms.steps[0]?.value, 20)
+		assert.deepStrictEqual(view.transforms.steps, [{ kind: "move", column: "7d", value: 20 }])
 	})
 
 	it("funds: ?sort=mom&category=dłużny", () => {
@@ -480,7 +480,7 @@ describe("source filters", () => {
 		metrics: { change_1m, change_1y: i === 0 ? -1 : 12 },
 	}))
 	it("runs cutoffs in order and excludes previews from the returned rows and later highlights", () => {
-		const min = { kind: "min", column: "1y", value: 10 } as const
+		const min = { kind: "range", column: "1y", min: 10 } as const
 		const top = { kind: "first", column: "period", value: 2 } as const
 		const mark = { kind: "above", column: "period", value: 3 } as const
 		const run = (steps: Array<typeof min | typeof top | typeof mark>) =>
@@ -499,6 +499,53 @@ describe("source filters", () => {
 		assert.isFalse(result.marks.has(sample[3]!))
 		assert.deepStrictEqual(run([top, min]).rows, [sample[1]!])
 		assert.deepStrictEqual(run([top, min]).outside, [])
+	})
+	it("filters between two ends, and keeps missing values only while neither end has a limit", () => {
+		const run = (bounds: { min?: number; max?: number }) => {
+			const steps = [{ kind: "range", column: "1m", ...bounds } as const]
+			return applyRules(TABLES.mbank, resolveView(TABLES.mbank, { mode: "pro", steps }), [fund, ...sample]).rows
+		}
+		const missing = { ...fund, metrics: {} }
+		assert.deepStrictEqual(run({ min: 4, max: 6 }), sample.slice(2, 5))
+		assert.deepStrictEqual(run({ max: 4 }).includes(sample[4]!), true)
+		const all = resolveView(TABLES.mbank, { mode: "pro", steps: [{ kind: "range", column: "1m" }] })
+		assert.deepStrictEqual(applyRules(TABLES.mbank, all, [missing]).rows, [missing])
+	})
+	it("reads a filter saved with one end", () => {
+		const steps = [
+			{ column: "1y", kind: "min", value: 10 },
+			{ column: "cap", kind: "max", value: 5 },
+			{ column: "1y", kind: "range", min: "x", max: 3, value: 1 },
+		]
+		assert.deepStrictEqual(validateTableSearch({ steps }).steps, [
+			{ column: "1y", kind: "range", min: 10 },
+			{ column: "cap", kind: "range", max: 5 },
+			{ column: "1y", kind: "range", max: 3 },
+		])
+	})
+	it("a filter without limits leaves the rows just outside a rank in place", () => {
+		const steps = [
+			{ kind: "first", column: "1m", value: 2 },
+			{ kind: "range", column: "1m" },
+		] as const
+		const view = resolveView(TABLES.mbank, { mode: "pro", steps: [...steps] })
+		const result = applyRules(TABLES.mbank, view, sample)
+		assert.deepStrictEqual(result.outside, sample.slice(2, 4))
+		assert.strictEqual(result.boundary?.index, 0)
+	})
+	it("counts every value on a scale whose ends have no limit", () => {
+		const view = resolveView(TABLES.mbank, { mode: "pro", steps: [{ kind: "range", column: "1m", min: 0, max: 20 }] })
+		const rows = [-60, -10, 0, 20, 40, 95].map((change_1m) => ({ ...fund, metrics: { change_1m } }))
+		const [stage] = applyRules(TABLES.mbank, view, rows).stages
+		const bins = histogram(stage!, [-Infinity, -10, 0, 10, 20, 30, 40, Infinity])
+		assert.strictEqual(
+			bins.reduce((sum, bin) => sum + bin.total, 0),
+			6,
+		)
+		assert.strictEqual(
+			bins.reduce((sum, bin) => sum + bin.matched, 0),
+			2,
+		)
 	})
 	it("keeps an exact bottom N in a tie, excludes missing values and reverses the default ordering", () => {
 		const steps = [{ kind: "last", column: "period", value: 1 }] as const
@@ -531,7 +578,7 @@ describe("source filters", () => {
 		const view = resolveView(TABLES.mbank, {
 			mode: "pro",
 			steps: [
-				{ kind: "min", column: "period", value: 5 },
+				{ kind: "range", column: "period", min: 5 },
 				{ kind: "top", column: "period", value: 1 },
 			],
 		})

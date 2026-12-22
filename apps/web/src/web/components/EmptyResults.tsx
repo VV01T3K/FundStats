@@ -1,6 +1,6 @@
 import { labels as l } from "../labels.ts"
 import type { Stage } from "../rules.ts"
-import { isFilter, isRank } from "../search.ts"
+import { isRank } from "../search.ts"
 import { clearColumnFilters } from "./ActiveFilters.tsx"
 import type { Controls } from "./Controls.tsx"
 
@@ -12,7 +12,7 @@ export function EmptyResults({
 	stages,
 	filteredCount,
 }: Controls & { stages: Stage[]; filteredCount: number }) {
-	const blocked = stages.find((s) => !s.count && (isRank(s.step.kind) || isFilter(s.step.kind)))
+	const blocked = stages.find((s) => !s.count && (isRank(s.step.kind) || s.step.kind === "range"))
 	const clearFilters = () => update({ ...clearColumnFilters, category: undefined, q: undefined })
 	return (
 		<div className="empty-results" role="status">
