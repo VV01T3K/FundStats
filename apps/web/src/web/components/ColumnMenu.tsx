@@ -1,23 +1,29 @@
 import { SOURCES } from "@fundstats/shared/sources"
-import { Ellipsis, Funnel, Highlighter, X } from "lucide-react"
+import { ArrowDown, ArrowDownWideNarrow, ArrowUp, ArrowUpNarrowWide, Check, ChevronDown, Funnel } from "lucide-react"
 import { Popover, Slider } from "radix-ui"
 import { useState } from "react"
 
 import { roundedChange } from "../format.ts"
 import { labels as l } from "../labels.ts"
-import { canHighlight, isCount, target, type Bounds, type Step, type TableSearch } from "../search.ts"
+import type { Bounds } from "../search.ts"
 import { isSigned, type Field, type NumericColumn } from "../tables/types.ts"
 import { activeFilters } from "./ActiveFilters.tsx"
-import { type Controls, Choice, FacetList, Segments } from "./Controls.tsx"
-import { Tip } from "./Tip.tsx"
+import { type Controls, FacetList } from "./Controls.tsx"
 
 function Range({
 	column,
 	rows,
 	bounds,
+	preview,
 	change,
 	unit,
-}: Pick<Controls, "rows"> & { column: NumericColumn; bounds: Bounds; change: (bounds: Bounds) => void; unit: string }) {
+}: Pick<Controls, "rows"> & {
+	column: NumericColumn
+	bounds: Bounds
+	preview: (bounds: Bounds) => void
+	change: (bounds: Bounds) => void
+	unit: string
+}) {
 	const values = rows
 		.map(column.value)
 		.filter((n): n is number => n !== null && Number.isFinite(n))
@@ -39,6 +45,7 @@ function Range({
 				: 10 ** Math.floor(Math.log10(span / 1000))
 	const left = Math.max(min, Math.min(max, bounds.min ?? min))
 	const right = Math.min(max, Math.max(left, bounds.max ?? max))
+	const picked = ([low, high]: number[]) => ({ ...(low !== min && { min: low }), ...(high !== max && { max: high }) })
 	return (
 		<div className="range-editor">
 			<strong>{column.format === "percent" ? l.applyRange : l.range}</strong>
@@ -58,9 +65,8 @@ function Range({
 						max={max}
 						step={step}
 						value={[left, right]}
-						onValueChange={([low, high]) =>
-							change({ ...(low !== min && { min: low }), ...(high !== max && { max: high }) })
-						}
+						onValueChange={(values) => preview(picked(values))}
+						onValueCommit={(values) => change(picked(values))}
 					>
 						<Slider.Track>
 							<Slider.Range />
@@ -94,192 +100,116 @@ function Range({
 }
 
 type Props = Controls & { column: Field }
-function Editor({ column: c, close, ...props }: Props & { close: () => void }) {
-	const { view, update, config, rows } = props
-	const { filter, sort, rank, steps } = view.transforms
-	const id = c.id
+function sortLabels({ id, format }: Field) {
+	if (id === "asOf") return { asc: l.oldest, desc: l.newest }
+	return format === "text" ? { asc: l.alphabetic, desc: l.reverse } : { asc: l.ascending, desc: l.descending }
+}
+
+function Editor({ column: c, ...props }: Props) {
+	const { view, update, rows } = props
+	const { filter, sort } = view.transforms
+	const { id } = c
 	const numeric = c.format !== "text" && c.format !== "risk"
-	const measure = numeric && id !== "rank"
 	const unit =
 		c.format === "percent" || id === "rank"
 			? "%"
 			: c.format === "price" || c.format === "cap"
 				? SOURCES[view.source].currency
 				: ""
-	const primary = !view.pro && id === view.period
-	const active = steps.find((s) => canHighlight(s) && target(s, view.period) === id)
-	const [rule, setRule] = useState<Step>(active ?? { column: id, kind: "off", value: config.defaultThreshold })
-	const [patch, setPatch] = useState<TableSearch>({})
 	const [bounds, setBounds] = useState<Bounds>(filter.ranges?.[id] ?? {})
 	const invalid = bounds.min !== undefined && bounds.max !== undefined && bounds.min > bounds.max
 	const key = id === "asOf" ? "date" : id === "ticker" ? "symbol" : "q"
-	const order = patch.dir ?? (sort.id === id ? (sort.desc ? "desc" : "asc") : "")
-	const rules = Object.entries(l.rules).filter(([kind]) =>
-		primary ? kind === "move" || kind === "off" : kind !== "move" || (numeric && isSigned(c)),
-	)
-	const rankKey = id === view.period ? "period" : id
-	const currentRank = "rank" in patch ? patch.rank : rank
-	function submit(reset: boolean) {
-		const changes: TableSearch = reset ? {} : { ...patch }
-		if (reset) {
-			for (const item of activeFilters(props)) if (item.id === id) Object.assign(changes, item.clear)
-			if (id === "category" || id === "family" || id === "risk") changes[id] = undefined
-			if (sort.id === id) Object.assign(changes, { sort: undefined, dir: undefined, period: view.period })
-			if (rank === rankKey || rank === id) changes.rank = undefined
-		} else if (numeric) changes.ranges = { ...filter.ranges, [id]: bounds }
-		if (measure && (reset || (rule !== active && !(rule.kind === "off" && !active)))) {
-			if (primary) changes.threshold = reset ? config.defaultThreshold : rule.kind === "off" ? 0 : rule.value
-			else {
-				const extras = view.pro ? steps : steps.slice(1)
-				const next = extras.flatMap((s) => (s !== active ? [s] : reset || !canHighlight(rule) ? [] : [rule]))
-				if (!reset && !active && canHighlight(rule)) next.push(rule)
-				changes.steps = next
-			}
-		}
-		update(changes)
-		close()
+	const active = activeFilters(props).filter((item) => item.id === id)
+	const names = sortLabels(c)
+	function applyRange(next: Bounds) {
+		setBounds(next)
+		if (next.min === undefined || next.max === undefined || next.min <= next.max)
+			update({ ranges: { ...filter.ranges, [id]: next } })
+	}
+	function clear() {
+		setBounds({})
+		if (id === "category" || id === "family" || id === "risk") update({ [id]: undefined })
+		else update(Object.assign({}, ...active.map((item) => item.clear)))
 	}
 	return (
-		<form
-			onSubmit={(e) => {
-				e.preventDefault()
-				if (!invalid) submit(false)
-			}}
-		>
-			<div className="between">
-				<h2>
-					{c.header}
-					{c.description && <Tip title={c.header} text={c.description} />}
-				</h2>
-				<Popover.Close type="button" aria-label={l.close}>
-					<X />
-				</Popover.Close>
+		<>
+			{c.description && <p className="column-help">{c.description}</p>}
+			<div role="group" aria-label={l.sort + " " + c.header} className="column-sort">
+				{(["asc", "desc"] as const).map((dir) => {
+					const Icon = dir === "asc" ? ArrowUpNarrowWide : ArrowDownWideNarrow
+					const pressed = sort.id === id && sort.desc === (dir === "desc")
+					return (
+						<Popover.Close
+							key={dir}
+							type="button"
+							aria-pressed={pressed}
+							onClick={() => update({ sort: id, period: view.period, dir })}
+						>
+							<Icon />
+							<span>{names[dir]}</span>
+							{pressed && <Check />}
+						</Popover.Close>
+					)
+				})}
 			</div>
-			<Segments
-				label={l.sort}
-				items={[
-					{ value: "desc", label: id === "asOf" ? l.newest : c.format === "text" ? l.reverse : l.descending },
-					{ value: "asc", label: id === "asOf" ? l.oldest : c.format === "text" ? l.alphabetic : l.ascending },
-				]}
-				active={[order]}
-				change={(dir) => setPatch({ ...patch, sort: id, period: view.period, dir: dir === "asc" ? "asc" : "desc" })}
-			/>
 			{id === "risk" || id === "category" || id === "family" ? (
-				<FacetList
-					{...props}
-					facet={id}
-					view={{
-						...view,
-						transforms: {
-							...view.transforms,
-							filter: {
-								...filter,
-								...patch,
-								category: "category" in patch ? (patch.category ?? "all") : filter.category,
-							},
-						},
-					}}
-					update={(next) => setPatch({ ...patch, ...next })}
-				/>
+				<FacetList {...props} facet={id} />
 			) : numeric ? (
-				<Range column={c} rows={rows} bounds={bounds} change={setBounds} unit={unit} />
+				<Range column={c} rows={rows} bounds={bounds} preview={setBounds} change={applyRange} unit={unit} />
 			) : (
 				<label className="column-text">
 					{id === "asOf" ? l.date : l.find}
 					<input
 						type={id === "asOf" ? "date" : "search"}
 						maxLength={100}
-						value={(key in patch ? patch[key] : filter[key]) ?? ""}
-						onChange={(e) => setPatch({ ...patch, [key]: e.target.value || undefined })}
+						value={filter[key] ?? ""}
+						onChange={(e) => update({ [key]: e.target.value || undefined })}
 					/>
 				</label>
 			)}
 			{invalid && <p role="alert">{l.invalidRange}</p>}
-			{measure && (
-				<div className="column-tools">
-					<div className="between">
-						<span>
-							<Highlighter />
-							{l.highlight}
-						</span>
-						<Choice
-							label={l.highlight}
-							items={rules.map(([id, header]) => ({ id, header }))}
-							value={rule.kind}
-							change={(kind) => setRule({ ...rule, kind: kind as Step["kind"], value: config.defaultThreshold })}
-						/>
-					</div>
-					{rule.kind !== "off" && rule.kind !== "scale" && (
-						<label className="between">
-							{l.threshold}
-							<span>
-								<input
-									type="number"
-									required
-									step={isCount(rule.kind) ? 1 : "any"}
-									min={isCount(rule.kind) ? 1 : rule.kind === "move" ? 0 : undefined}
-									max={primary ? 10000 : undefined}
-									value={Number.isFinite(rule.value) ? rule.value : ""}
-									onChange={(e) => setRule({ ...rule, value: e.target.valueAsNumber })}
-								/>
-								{!isCount(rule.kind) && unit}
-							</span>
-						</label>
-					)}
-					<label className="between">
-						{l.rank}
-						<input
-							type="checkbox"
-							checked={currentRank === rankKey || currentRank === id}
-							onChange={(e) => setPatch({ ...patch, rank: e.target.checked ? rankKey : undefined })}
-						/>
-					</label>
-				</div>
-			)}
-			<div className="between panel-footer">
-				<Popover.Close type="button" className="link" onClick={() => submit(true)}>
-					{l.resetColumn}
-				</Popover.Close>
-				<button type="submit" className="control primary" disabled={invalid}>
-					{l.apply}
+			<div className="column-footer">
+				<button type="button" className="control" disabled={!active.length && !invalid} onClick={clear}>
+					{l.clearFilter}
 				</button>
 			</div>
-		</form>
+		</>
 	)
 }
 
 export function ColumnMenu(props: Props) {
 	const { column, view } = props
-	const [open, setOpen] = useState(false)
-	const filtered = activeFilters(props).some((item) => item.id === column.id)
-	const sorted = view.transforms.sort.id === column.id
-	const label = l.menu + " · " + column.header + (filtered ? " · " + l.filtered : "")
+	const { sort } = view.transforms
+	const filters = activeFilters(props).filter((item) => item.id === column.id).length
+	const sorted = sort.id === column.id
+	const Direction = sort.desc ? ArrowDown : ArrowUp
+	const label = l.menu + " · " + column.header + (filters ? " · " + l.filtered : "")
 	return (
-		<Popover.Root open={open} onOpenChange={setOpen}>
+		<Popover.Root>
 			<Popover.Trigger asChild>
-				<button type="button" className="column-menu" aria-label={label} data-active={filtered}>
-					{sorted && <span className="direction" data-desc={view.transforms.sort.desc} />}
-					{filtered ? <Funnel /> : <Ellipsis className="idle" />}
+				<button
+					type="button"
+					className="column-menu"
+					aria-label={label}
+					title={label}
+					data-sorted={sorted}
+					data-active={filters > 0}
+				>
+					{sorted && <Direction />}
+					{filters > 0 && <Funnel fill="currentColor" />}
+					{!sorted && !filters && <ChevronDown />}
+					{filters > 1 && <span className="count">{filters}</span>}
 				</button>
 			</Popover.Trigger>
 			<Popover.Portal>
 				<Popover.Content
 					aria-label={label}
-					side="right"
-					sticky="always"
-					onOpenAutoFocus={(event) => {
-						// Focus the panel without opening the heading's help tooltip.
-						if (event.target instanceof HTMLElement) {
-							event.preventDefault()
-							event.target.focus({ preventScroll: true })
-						}
-					}}
 					align="center"
-					sideOffset={7}
+					sideOffset={6}
 					collisionPadding={10}
 					className="studio-pop column-panel"
 				>
-					<Editor {...props} close={() => setOpen(false)} />
+					<Editor {...props} />
 				</Popover.Content>
 			</Popover.Portal>
 		</Popover.Root>

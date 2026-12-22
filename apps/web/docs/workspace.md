@@ -16,16 +16,16 @@ The full workspace lives in local storage. Each provider also receives its own t
 
 ## Screenshots
 
-The examples use illustrative local data.
+The examples use local data.
 
-| Feature      | Desktop                                       | Phone                                                |
-| ------------ | --------------------------------------------- | ---------------------------------------------------- |
-| Simple       | [Funds](screenshots/funds.png)                | [Funds](screenshots/fundphone.png)                   |
-| Pro          | [Shortlist](screenshots/pro.png)              | [Shortlist](screenshots/phone-pro.png)               |
-| Column menu  | [Range and highlight](screenshots/column.png) | [Range and highlight](screenshots/column-mobile.png) |
-| Column order | [Position locks](screenshots/settings.png)    | [Position locks](screenshots/order-mobile.png)       |
+| Feature      | Desktop                                    | Phone                                           |
+| ------------ | ------------------------------------------ | ----------------------------------------------- |
+| Simple       | [Funds](screenshots/funds.png)             | [Funds](screenshots/fundphone.png)              |
+| Pro          | [Shortlist](screenshots/pro.png)           | [Shortlist](screenshots/phone-pro.png)          |
+| Column menu  | [Sort and range](screenshots/column.png)   | [Sort and range](screenshots/column-mobile.png) |
+| Column order | [Position locks](screenshots/settings.png) | [Position locks](screenshots/order-mobile.png)  |
 
-Other examples show [adding a control](screenshots/menu.png), [drag preferences](screenshots/options.png), [sort icon alternatives](screenshots/sort-options.png), [the sidebar](screenshots/sidebar.png), [price history](screenshots/night.png) and [crypto](screenshots/crypto.png).
+Other examples show [adding a control](screenshots/menu.png), [drag preferences](screenshots/options.png), [the sidebar](screenshots/sidebar.png), [price history](screenshots/night.png) and [crypto](screenshots/crypto.png).
 
 ## Data preparation
 

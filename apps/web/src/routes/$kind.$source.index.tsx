@@ -112,7 +112,11 @@ function SourceTablePage() {
 						<div className="summary">
 							{totals && (
 								<>
-									<PeriodPicker config={config} view={view} changePeriod={changePeriod} />
+									{view.pro ? (
+										<PeriodPicker config={config} view={view} changePeriod={changePeriod} />
+									) : (
+										<span>{period.header}</span>
+									)}
 									<span>
 										{l.median} <strong>{formatPercent(totals.median)}</strong>
 									</span>
@@ -139,7 +143,7 @@ function SourceTablePage() {
 						</div>
 					</div>
 					{results.sorted.length > 0 && view.output.chart && <Distribution values={values} period={period.header} />}
-					{results.sorted.length > 0 && (
+					{data.rows.length > 0 && (
 						<DataTable
 							key={source + mode}
 							cutoff={valuationCutoff(data.rows)}
@@ -148,9 +152,9 @@ function SourceTablePage() {
 							onSortChange={sortBy}
 						/>
 					)}
-					<TableJumps key={source} />
 				</div>
 			</div>
+			<TableJumps key={source} />
 		</section>
 	)
 }

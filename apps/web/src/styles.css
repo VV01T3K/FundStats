@@ -47,6 +47,7 @@
 :root {
 	--radius: 8px;
 	--rail: 210px;
+	--gutter: 3.5vw;
 	--background: #fff;
 	--foreground: #231f33;
 	--muted: #f6f5fb;
@@ -226,7 +227,7 @@ button.theme {
 main,
 footer {
 	margin-left: var(--rail);
-	padding: 35px 3.5vw;
+	padding: 35px var(--gutter);
 }
 main {
 	min-height: calc(100dvh - 100px);
@@ -390,9 +391,11 @@ table th svg {
 	width: 16px;
 	height: 16px;
 }
-table th[aria-sort]:not([aria-sort="none"]),
 table th button:hover {
 	color: var(--primary);
+}
+table th[aria-sort]:not([aria-sort="none"]) {
+	color: var(--foreground);
 	font-weight: 650;
 }
 table th:first-child {
@@ -450,45 +453,44 @@ td[data-field] span[data-highlighted] {
 td:nth-child(2) {
 	font-weight: 620;
 }
+/* Beside the table when the page margin has room, over its edge when it does not. */
 .table-jumps {
-	position: sticky;
-	bottom: 0;
+	position: fixed;
+	right: max(4px, calc(var(--gutter) - 48px));
+	bottom: 20px;
 	z-index: 3;
 	display: flex;
-	align-items: center;
-	justify-content: flex-end;
+	flex-direction: column;
 	background: var(--background);
-	border-top: 1px solid var(--border);
-	padding: 4px 0;
-	gap: 4px;
+	border: 1px solid var(--input);
+	border-radius: 9px;
+	box-shadow: 0 2px 10px #20134218;
 }
 .table-jumps button {
-	display: flex;
-	align-items: center;
-	min-height: 36px;
-	padding-inline: 10px;
-	color: var(--primary);
-	font-size: 13px;
-	font-weight: 600;
-	gap: 5px;
-	border-radius: var(--radius);
+	display: grid;
+	place-items: center;
+	width: 34px;
+	height: 36px;
+	color: var(--muted-foreground);
+	border-radius: 8px;
 }
 .table-jumps button:hover {
+	color: var(--primary);
 	background: var(--accent);
 }
-.table-jumps button:nth-last-child(3) {
-	margin-right: auto;
+.table-jumps button + button {
+	border-top: 1px solid var(--border);
 }
 .table-jumps svg {
-	width: 16px;
+	width: 17px;
+}
+@media (max-width: 820px) {
+	footer {
+		padding-right: 56px;
+	}
 }
 .instrument {
-	scroll-margin-block: 64px 50px;
-}
-@container (max-width: 360px) {
-	.table-jumps button {
-		padding-inline: 5px;
-	}
+	scroll-margin-block: 64px 16px;
 }
 .distribution {
 	padding: 16px 21px;
@@ -803,6 +805,7 @@ td:nth-child(2) {
 @media (min-width: 1001px) {
 	:root:not(.sidebar) {
 		--rail: 0px;
+		--gutter: max(4vw, calc((100vw - 1200px) / 2));
 	}
 	:root:not(.sidebar) .top {
 		position: static;
@@ -810,7 +813,7 @@ td:nth-child(2) {
 		flex-direction: row;
 		align-items: center;
 		justify-content: space-between;
-		padding: 15px max(4vw, calc((100vw - 1200px)/2));
+		padding: 15px var(--gutter);
 		border: 0;
 		border-bottom: 1px solid var(--border);
 	}
@@ -829,7 +832,7 @@ td:nth-child(2) {
 		padding-left: 0;
 	}
 	:root:not(.sidebar) :is(main, footer) {
-		padding-inline: max(4vw, calc((100vw - 1200px)/2));
+		padding-inline: var(--gutter);
 	}
 	:root:not(.sidebar) main {
 		min-height: calc(100dvh - 170px);
@@ -894,7 +897,6 @@ td:nth-child(2) {
 
 .segments,
 .bar,
-.table-actions,
 .active-filters,
 .active-filters button,
 .choice-row,
@@ -1002,9 +1004,6 @@ td:nth-child(2) {
 .bar {
 	flex-wrap: wrap;
 	gap: 10px;
-}
-.table-actions {
-	margin-left: auto;
 }
 .toolbar .summary {
 	margin: 0;
@@ -1378,7 +1377,6 @@ table th:first-child:has(~ th:nth-child(9)) {
 	.bar > .segments button {
 		padding-inline: 3px;
 	}
-	.table-actions,
 	.bar .control {
 		gap: 4px;
 	}
@@ -1559,13 +1557,38 @@ table th:first-child:has(~ th:nth-child(9)) {
 	grid-template-columns: repeat(auto-fit, minmax(min(315px, 100%), 1fr));
 	overflow: hidden;
 }
-/* One or two controls keep the width they have in a row of three. */
+.suggestion {
+	display: grid;
+	place-content: center;
+	justify-items: center;
+	gap: 3px;
+	margin: 10px;
+	min-height: 128px;
+	border: 1.5px dashed var(--input);
+	border-radius: 9px;
+	color: var(--muted-foreground);
+	font-size: 13px;
+}
+.suggestion strong {
+	font-size: 14px;
+	color: var(--foreground);
+}
+.suggestion:hover {
+	border-color: var(--primary);
+	background: var(--background);
+}
+.suggestion:hover :is(svg, strong) {
+	color: var(--primary);
+}
 @container (min-width: 981px) {
-	.strip:has(> .step:only-child) {
-		width: calc(100% / 3);
+	.no-steps {
+		display: none;
 	}
-	.strip:has(> .step:nth-child(2):last-child) {
-		width: calc(200% / 3);
+}
+@container (max-width: 980px) {
+	.suggestion,
+	.strip[data-empty="true"] {
+		display: none;
 	}
 }
 .step {
@@ -1583,6 +1606,9 @@ table th:first-child:has(~ th:nth-child(9)) {
 	gap: 6px;
 	flex-wrap: wrap;
 }
+.step-head .step-kind:first-child {
+	margin-left: 5px;
+}
 .step-head button {
 	font-size: 14px;
 	min-height: 30px;
@@ -1594,14 +1620,15 @@ table th:first-child:has(~ th:nth-child(9)) {
 	color: var(--primary);
 	background: var(--background);
 }
-.step-head button:first-child {
+.step-head .grip {
+	touch-action: none;
 	cursor: grab;
 	color: var(--muted-foreground);
 }
-.step-head button:nth-child(2) {
+.step-head .step-kind {
 	font-weight: 680;
 }
-.step-head button:nth-child(3) {
+.step-head .step-column {
 	padding-left: 12px;
 	margin-left: 4px;
 	border-left: 1px solid var(--input);
@@ -1612,7 +1639,7 @@ table th:first-child:has(~ th:nth-child(9)) {
 	padding-left: 4px;
 	color: var(--muted-foreground);
 }
-.step-head button:not(:first-child) svg {
+.step-head button:not(.grip) svg {
 	width: 15px;
 }
 .step .reading {
@@ -1801,9 +1828,6 @@ table tr.outside td:first-child {
 		order: 2;
 		width: 100%;
 	}
-	.bar .table-actions {
-		order: 1;
-	}
 	.step-up span {
 		display: none;
 	}
@@ -1907,9 +1931,6 @@ table tr.outside td:first-child {
 		gap: 10px;
 		margin-bottom: 8px;
 	}
-	.bar .table-actions {
-		margin-left: 0;
-	}
 	.bar .search {
 		flex: 1 1 50%;
 	}
@@ -1918,10 +1939,6 @@ table tr.outside td:first-child {
 	}
 	[data-pro="true"] .bar .search {
 		flex-basis: 100%;
-	}
-	[data-pro="true"] .table-actions {
-		order: 1;
-		margin-left: auto;
 	}
 	.bar .floor {
 		order: 2;
@@ -1995,7 +2012,6 @@ table tr.outside td:first-child {
 .column-menu,
 .settings-pages,
 .order-row,
-.column-tools span,
 .range-values,
 .range-values span {
 	display: flex;
@@ -2004,7 +2020,7 @@ table tr.outside td:first-child {
 }
 .column-title {
 	justify-content: flex-end;
-	gap: 2px;
+	gap: 8px;
 }
 th:first-child .column-title {
 	justify-content: flex-start;
@@ -2014,33 +2030,95 @@ th:first-child .column-title {
 	overflow-wrap: normal;
 	line-height: 1.16;
 }
-.column-title .column-menu {
+table th .column-menu {
+	position: relative;
 	flex: none;
 	justify-content: center;
-	min-height: 32px;
-	min-width: 26px;
-	gap: 4px;
+	min-width: 36px;
+	min-height: 24px;
+	gap: 1px;
 	padding-inline: 4px;
+	background: var(--background);
+	border: 1px solid var(--input);
 	border-radius: 6px;
+	color: var(--muted-foreground);
 }
-.column-menu:is(:focus-visible, :hover, [data-active="true"], [data-state="open"]) {
-	background: var(--accent);
+.column-menu svg {
+	width: 14px;
+	height: 14px;
+	stroke-width: 2.5;
+	transition: rotate 0.15s;
+}
+.column-menu[data-state="open"] .lucide-chevron-down {
+	rotate: 180deg;
+}
+table th .column-menu:is(:hover, [data-sorted="true"], [data-active="true"], [data-state="open"]) {
+	border-color: var(--primary);
 	color: var(--primary);
 }
-.direction {
-	width: 11px;
-	height: 7px;
-	display: inline-block;
-	background: currentColor;
-	clip-path: polygon(0 100%, 50% 0, 100% 100%);
+table th .column-menu[data-active="true"] {
+	background: var(--accent);
 }
-.direction[data-desc="true"] {
-	transform: rotate(180deg);
+.column-menu .count {
+	position: absolute;
+	top: -7px;
+	right: -7px;
+	min-width: 16px;
+	padding: 0 4px;
+	border-radius: 8px;
+	background: var(--primary);
+	color: var(--primary-foreground);
+	font-size: 10px;
+	font-weight: 700;
+	line-height: 16px;
+	text-align: center;
 }
-@media (hover: hover) and (pointer: fine) and (min-width: 821px) {
-	th:not(:hover, :focus-within) .column-menu:not([data-state="open"]) .idle {
-		opacity: 0;
-	}
+.column-help {
+	margin-bottom: 8px;
+	color: var(--muted-foreground);
+	font-size: 13px;
+}
+.column-sort button {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	min-height: 36px;
+	padding: 0 8px;
+	border-radius: 6px;
+	text-align: left;
+}
+.column-sort button:hover {
+	background: var(--accent);
+}
+.column-sort button[aria-pressed="true"] {
+	color: var(--primary);
+	font-weight: 650;
+}
+.column-sort span {
+	flex: 1;
+}
+.column-sort svg {
+	width: 17px;
+}
+.column-panel .facets {
+	border-top: 1px solid var(--border);
+	margin-top: 8px;
+	padding-top: 8px;
+}
+.column-footer {
+	display: flex;
+	justify-content: flex-end;
+	margin-top: 10px;
+	border-top: 1px solid var(--border);
+	padding-top: 10px;
+}
+.column-footer .control {
+	height: 34px;
+}
+.column-footer .control:disabled {
+	opacity: 0.5;
+	pointer-events: none;
 }
 [data-order-id] {
 	touch-action: none;
@@ -2126,8 +2204,7 @@ th[draggable="true"]:hover,
 .workspace-options .control {
 	margin-block: 6px;
 }
-.workspace-panel input[type="checkbox"],
-.column-tools input[type="checkbox"] {
+.workspace-panel input[type="checkbox"] {
 	width: 17px;
 	height: 17px;
 	accent-color: var(--primary);
@@ -2182,7 +2259,6 @@ th[draggable="true"]:hover,
 	width: 100%;
 }
 .range-editor,
-.column-tools,
 .column-text {
 	display: block;
 	border-top: 1px solid var(--border);
@@ -2236,7 +2312,6 @@ th[draggable="true"]:hover,
 	flex: 1;
 }
 .range-values span,
-.column-tools input[type="number"],
 .column-text input {
 	display: flex;
 	min-width: 0;
@@ -2254,19 +2329,6 @@ th[draggable="true"]:hover,
 	min-width: 0;
 	outline: none;
 }
-.column-tools .between {
-	min-height: 38px;
-}
-.column-tools input[type="number"] {
-	width: 112px;
-	margin: 0;
-	padding: 5px 8px;
-}
-.column-tools .choice {
-	height: 34px;
-	font-size: 13px;
-	padding: 0 8px;
-}
 .column-text input {
 	width: 100%;
 	font-size: 15px;
@@ -2278,19 +2340,6 @@ th[draggable="true"]:hover,
 	}
 	table th[data-field="mom"] {
 		width: auto;
-	}
-	.column-title .column-menu {
-		padding: 0 3px;
-		min-width: 24px;
-		min-height: 40px;
-		gap: 2px;
-	}
-	.column-title .column-menu svg {
-		width: 14px;
-	}
-	.column-title .direction {
-		width: 9px;
-		height: 6px;
 	}
 	th[data-field="mom"] .wide-title {
 		display: none;
@@ -2331,7 +2380,6 @@ th[draggable="true"]:hover,
 	.studio-pop .segments,
 	.panel-footer,
 	.range-editor,
-	.column-tools,
 	.settings-pages,
 	.range-values {
 		margin-block: 3px;
@@ -2339,9 +2387,6 @@ th[draggable="true"]:hover,
 	}
 	.studio-pop .segments button,
 	.workspace-panel .check,
-	.column-tools .between {
-		min-height: 30px;
-	}
 	.range-editor .bins,
 	.order-hint {
 		display: none;

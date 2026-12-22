@@ -1,5 +1,5 @@
 import { ArrowDownToLine, ArrowUpToLine, Undo2 } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 import { labels as l } from "../labels.ts"
 
@@ -9,6 +9,12 @@ function distance() {
 
 export function TableJumps() {
 	const [previous, setPrevious] = useState<number>()
+	const [long, setLong] = useState(false)
+	useEffect(() => {
+		const observer = new ResizeObserver(() => setLong(distance() > window.innerHeight / 2))
+		observer.observe(document.body)
+		return () => observer.disconnect()
+	}, [])
 	function jump(bottom: boolean) {
 		const length = distance()
 		const top = bottom ? length : 0
@@ -17,24 +23,27 @@ export function TableJumps() {
 		window.scrollTo(0, top)
 	}
 
+	if (!long) return null
 	return (
-		<div className="table-jumps">
+		<div role="group" aria-label={l.jumps} className="table-jumps">
 			{previous !== undefined && (
 				<button
 					type="button"
+					aria-label={l.goBack}
+					title={l.goBack}
 					onClick={() => {
 						window.scrollTo(0, Math.round(previous * distance()))
 						setPrevious(undefined)
 					}}
 				>
-					<Undo2 /> {l.goBack}
+					<Undo2 />
 				</button>
 			)}
-			<button type="button" aria-label={l.jumpTop} onClick={() => jump(false)}>
-				<ArrowUpToLine /> {l.top}
+			<button type="button" aria-label={l.jumpTop} title={l.jumpTop} onClick={() => jump(false)}>
+				<ArrowUpToLine />
 			</button>
-			<button type="button" aria-label={l.jumpBottom} onClick={() => jump(true)}>
-				<ArrowDownToLine /> {l.bottom}
+			<button type="button" aria-label={l.jumpBottom} title={l.jumpBottom} onClick={() => jump(true)}>
+				<ArrowDownToLine />
 			</button>
 		</div>
 	)

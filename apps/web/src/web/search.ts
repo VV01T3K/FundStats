@@ -157,12 +157,7 @@ export function resolveView(config: TableConfig, search: TableSearch): ResolvedV
 				const column = config.columns.find((c) => c.id === target(step, period))
 				return column && (step.kind !== "move" || isSigned(column))
 			})
-		: [
-				simple,
-				...(search.steps ?? []).filter(
-					(step) => canHighlight(step) && config.columns.some((c) => c.id === step.column && c.id !== period),
-				),
-			]
+		: [simple]
 	const cutoff = steps.findLast((step) => isRank(step.kind))
 	const leading = cutoff ? target(cutoff, period) : period
 	const base = config.categories ? (pro ? ["3m", "1y", "risk"] : ["1y"]) : ["price", "cap"]

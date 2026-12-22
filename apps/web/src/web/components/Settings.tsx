@@ -83,7 +83,9 @@ export function Settings({ reset, ...props }: Controls & { reset: () => void }) 
 								items={[{ id: "", header: l.off }, ...options]}
 								change={(rank) => update({ rank: rank || undefined })}
 							/>
-							{!view.pro && config.categories && <FacetPicker {...props} facet="family" />}
+							{config.categories && !view.output.columns.includes("family") && (
+								<FacetPicker {...props} facet="family" />
+							)}
 						</div>
 					)}
 					<div className="between panel-footer">

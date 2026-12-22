@@ -1,6 +1,6 @@
 import type { SnapshotRow } from "@fundstats/shared/api"
 import { Link } from "@tanstack/react-router"
-import { ChevronLeft, ChevronRight, ArrowUpRight, ScanLine } from "lucide-react"
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ArrowUpRight, ScanLine } from "lucide-react"
 import { Fragment, useEffect, useRef, useState } from "react"
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table"
@@ -95,12 +95,12 @@ export function DataTable({ results, cutoff, onSortChange, ...props }: Props) {
 					</span>
 					{order && !visible.includes(order) && (
 						<span>
-							{l.orderedBy} {order.header}{" "}
-							<span
-								className="direction"
-								data-desc={view.transforms.sort.desc}
-								aria-label={view.transforms.sort.desc ? l.descending : l.ascending}
-							/>
+							{l.orderedBy} {order.header}
+							{view.transforms.sort.desc ? (
+								<ArrowDown aria-label={l.descending} />
+							) : (
+								<ArrowUp aria-label={l.ascending} />
+							)}
 						</span>
 					)}
 					<button

@@ -273,6 +273,17 @@ describe("table view search params", () => {
 			assert.include(pro.output.columns, pro.transforms.sort.id)
 		}
 	})
+	it("keeps Simple to its one highlight, even when a link carries more steps", () => {
+		const view = resolveView(
+			TABLES.mbank,
+			validateTableSearch({ mode: "simple", steps: [{ column: "mom", kind: "top", value: 3 }] }),
+		)
+		assert.deepStrictEqual(
+			view.transforms.steps.map((s) => s.kind),
+			["move"],
+		)
+		assert.notInclude(view.output.columns, "mom")
+	})
 	it("round-trips an ordered list, including repeated measures, a market rank and an empty list", () => {
 		const steps = [
 			{ column: "marketRank", kind: "max", value: 100 },

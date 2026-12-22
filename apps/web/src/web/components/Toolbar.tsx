@@ -120,7 +120,6 @@ export function Toolbar({
 	const { filter } = view.transforms
 	const { changeMode } = useMode()
 	const categories = selected(filter.category)
-	const period = <PeriodPicker config={config} view={view} changePeriod={changePeriod} />
 	const stage = stages[0]
 	const blocked = stages.find((s) => !s.count && (isRank(s.step.kind) || isFilter(s.step.kind)))
 	const clearFilters = () =>
@@ -146,13 +145,11 @@ export function Toolbar({
 							active={categories.length ? categories : ["all"]}
 							change={(category) => update({ category: category === "all" ? undefined : [category] })}
 						/>
-						<FacetPicker {...props} facet="risk" />
-						{view.pro && <FacetPicker {...props} facet="family" />}
+						{!view.output.columns.includes("risk") && <FacetPicker {...props} facet="risk" />}
 					</>
 				) : (
-					<MarketFloor {...props} />
+					!view.pro && <MarketFloor {...props} />
 				)}
-				{view.pro && <div className="table-actions">{period}</div>}
 			</div>
 			<ActiveFilters total={total} clearFilters={clearFilters} {...props} />
 			{!total && (
@@ -198,7 +195,7 @@ export function Toolbar({
 									<CalendarDays />
 									{l.look}
 								</strong>
-								{period}
+								<PeriodPicker config={config} view={view} changePeriod={changePeriod} />
 							</div>
 							<div className="movement">
 								<div className="reading">
