@@ -202,6 +202,25 @@ describe("table view search params", () => {
 			},
 		})
 	})
+	it("imports the remaining views when a source has been retired", () => {
+		const file = {
+			version: 1,
+			source: "mbank",
+			mode: "simple",
+			preferences: { sidebar: false, learned: true, dark: true, pro: false, drag: true },
+			views: { "simple.mbank": { mode: "simple", period: "3m" }, "pro.retired": { mode: "pro" } },
+		}
+		const views = { "simple.mbank": { mode: "simple", period: "3m" } }
+		assert.deepStrictEqual<unknown>(readConfiguration(file), { config: { ...file, views }, dropped: true })
+		// Exported while the retired source was open: land on the default source.
+		assert.deepStrictEqual<unknown>(readConfiguration({ ...file, source: "retired", mode: "pro" }), {
+			config: { ...file, mode: "pro", views },
+			dropped: true,
+		})
+		assert.isUndefined(readConfiguration({ ...file, views: { ...file.views, "pro.retired": { mode: "simple" } } }))
+		assert.isUndefined(readConfiguration({ ...file, views: { ...file.views, pro: { mode: "pro" } } }))
+		assert.isUndefined(readConfiguration({ ...file, views: { ...file.views, "bogus.mbank": { mode: "bogus" } } }))
+	})
 	it("validates the workspace structure before replacing saved views", () => {
 		const file: Configuration = {
 			version: 1,
