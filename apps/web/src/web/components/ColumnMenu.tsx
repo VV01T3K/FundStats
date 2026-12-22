@@ -1,5 +1,5 @@
 import { SOURCES } from "@fundstats/shared/sources"
-import { ArrowDown, ArrowDownWideNarrow, ArrowUp, ArrowUpNarrowWide, Check, ChevronDown, Funnel } from "lucide-react"
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, Check, ChevronDown, Funnel } from "lucide-react"
 import { Popover, Slider } from "radix-ui"
 import { useState } from "react"
 
@@ -9,6 +9,7 @@ import type { Bounds } from "../search.ts"
 import { isSigned, type Field, type NumericColumn } from "../tables/types.ts"
 import { activeFilters } from "./ActiveFilters.tsx"
 import { type Controls, FacetList } from "./Controls.tsx"
+import { MorphIcon, SortArrow } from "./MorphIcon.tsx"
 
 function Range({
 	column,
@@ -195,7 +196,6 @@ export function ColumnMenu(props: Props) {
 	const { sort } = view.transforms
 	const filters = activeFilters(props).filter((item) => item.id === column.id).length
 	const sorted = sort.id === column.id
-	const Direction = sort.desc ? ArrowDown : ArrowUp
 	const label = (filterable(column) ? l.menu : l.sortMenu) + " · " + column.header + (filters ? " · " + l.filtered : "")
 	return (
 		<Popover.Root>
@@ -208,7 +208,7 @@ export function ColumnMenu(props: Props) {
 					data-sorted={sorted}
 					data-active={filters > 0}
 				>
-					{sorted && <Direction />}
+					{sorted && <MorphIcon icon={sort.desc ? SortArrow.down : SortArrow.up} />}
 					{filters > 0 && <Funnel fill="currentColor" />}
 					{!sorted && !filters && <ChevronDown />}
 					{filters > 1 && <span className="count">{filters}</span>}
