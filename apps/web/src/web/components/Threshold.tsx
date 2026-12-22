@@ -1,4 +1,4 @@
-import { Lock, LockOpen } from "lucide-react"
+import { Lock, LockOpen } from "lucide"
 import { Slider } from "radix-ui"
 import { Fragment, type PointerEvent, type ReactNode, startTransition, useRef, useState } from "react"
 
@@ -7,6 +7,7 @@ import { labels as l } from "../labels.ts"
 import { histogram, type Stage } from "../rules.ts"
 import { isCount, type Step } from "../search.ts"
 import { isSigned, type NumericColumn } from "../tables/types.ts"
+import { MorphIcon } from "./MorphIcon.tsx"
 
 /** The marks on the scale. A filter's scale ends where the measure does, or in a mark for "no limit". */
 export function stopsFor(column: NumericColumn, kind: Step["kind"], stops: readonly number[]) {
@@ -228,7 +229,7 @@ export function Threshold({
 							if (exact && String(nearest) !== String(values)) change(nearest)
 						}}
 					>
-						{exact ? <LockOpen /> : <Lock />}
+						<MorphIcon icon={exact ? LockOpen : Lock} />
 					</button>
 				</span>
 				<small>{note}</small>

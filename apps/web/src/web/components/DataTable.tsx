@@ -1,7 +1,8 @@
 import { useSortable } from "@dnd-kit/react/sortable"
 import type { SnapshotRow } from "@fundstats/shared/api"
 import { Link } from "@tanstack/react-router"
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ArrowUpRight, ScanLine } from "lucide-react"
+import { ArrowDown, ArrowUp } from "lucide"
+import { ChevronLeft, ChevronRight, ArrowUpRight, ScanLine } from "lucide-react"
 import { Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table"
@@ -17,6 +18,7 @@ import { sourceParams } from "../sources.ts"
 import { isSigned, type NumericColumn, type Field } from "../tables/types.ts"
 import { ColumnMenu } from "./ColumnMenu.tsx"
 import type { Controls } from "./Controls.tsx"
+import { MorphIcon } from "./MorphIcon.tsx"
 import { Settings } from "./Settings.tsx"
 import { Sortable } from "./Sortable.tsx"
 
@@ -167,11 +169,10 @@ export function DataTable({ results, cutoff, onSortChange, reset, empty, ...prop
 					{order && !visible.includes(order) && (
 						<span>
 							{l.orderedBy} {order.header}
-							{view.transforms.sort.desc ? (
-								<ArrowDown aria-label={l.descending} />
-							) : (
-								<ArrowUp aria-label={l.ascending} />
-							)}
+							<MorphIcon
+								icon={view.transforms.sort.desc ? ArrowDown : ArrowUp}
+								label={view.transforms.sort.desc ? l.descending : l.ascending}
+							/>
 						</span>
 					)}
 					<button

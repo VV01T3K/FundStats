@@ -1,11 +1,13 @@
 import { useSortable } from "@dnd-kit/react/sortable"
-import { ArrowDown, ArrowUp, GripVertical, LockKeyhole, LockKeyholeOpen } from "lucide-react"
+import { LockKeyhole, LockKeyholeOpen } from "lucide"
+import { ArrowDown, ArrowUp, GripVertical } from "lucide-react"
 import type { ReactNode } from "react"
 
 import { labels as l } from "../labels.ts"
 import { moveColumn } from "../order.ts"
 import { fields } from "../tables/types.ts"
 import type { Controls } from "./Controls.tsx"
+import { MorphIcon } from "./MorphIcon.tsx"
 import { Sortable } from "./Sortable.tsx"
 
 /** Stays focusable at the end of the list, so moving a row there with the keyboard keeps the focus. */
@@ -95,7 +97,7 @@ export function Order(props: Controls) {
 										update({ order: order.join(","), locks: next })
 									}}
 								>
-									{locked ? <LockKeyhole /> : <LockKeyholeOpen />}
+									<MorphIcon icon={locked ? LockKeyhole : LockKeyholeOpen} />
 								</button>
 							</OrderRow>
 						)
