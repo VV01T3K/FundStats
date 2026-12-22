@@ -21,11 +21,9 @@ function SearchField({ view, update, config }: Controls) {
 	const [open, setOpen] = useState(false)
 	const placeholder = view.pro ? l.searchAll : config.categories ? l.fundSearch : l.coinSearch
 	const q = view.transforms.filter.q ?? ""
-	const { data } = useQuery({ ...searchQuery(q), enabled: open && q.trim().length >= 2 && q.length <= 100 })
 	const { tabs } = useMode().preferred
-	const hits = data?.hits.filter(
-		(hit) => hit.source === view.source || tabs.some((tab) => tab.id === hit.source && tab.visible),
-	)
+	const sources = tabs.filter((tab) => tab.visible || tab.id === view.source).map((tab) => tab.id)
+	const { data } = useQuery({ ...searchQuery(q, sources), enabled: open && q.trim().length >= 2 && q.length <= 100 })
 	useEffect(() => {
 		const focus = (event: KeyboardEvent) => {
 			if (event.key === "/" && !event.metaKey && !event.ctrlKey && !(event.target instanceof HTMLInputElement)) {
@@ -73,9 +71,9 @@ function SearchField({ view, update, config }: Controls) {
 				}}
 			/>
 			{!q && <kbd>/</kbd>}
-			{open && q.trim() && hits?.length ? (
+			{open && q.trim() && data?.hits.length ? (
 				<div className="matches studio-pop">
-					{hits.map((hit) => (
+					{data.hits.map((hit) => (
 						<Link
 							key={hit.source + hit.externalId}
 							to="/$kind/$source/$externalId"

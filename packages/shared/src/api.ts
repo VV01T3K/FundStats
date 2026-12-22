@@ -103,6 +103,9 @@ const SearchQuery = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLengt
 /** How many hits one search may ask for. */
 const SearchLimit = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))
 
+/** Source ids separated by commas. */
+const SearchSources = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200))
+
 /** A server-sent event: `source` has new data. */
 const DataChanged = Schema.Struct({ source: SourceIdSchema })
 
@@ -148,11 +151,11 @@ class SourcesApi extends HttpApiGroup.make("sources")
 			error: [SourceNotFound, InstrumentNotFound],
 		}),
 		HttpApiEndpoint.get("search", "/search", {
-			query: { q: SearchQuery, limit: Schema.optional(SearchLimit) },
+			query: { q: SearchQuery, limit: Schema.optional(SearchLimit), sources: Schema.optional(SearchSources) },
 			success: SearchResult,
 		}).annotate(
 			OpenApi.Description,
-			"Instruments listed now in any source whose name or ticker contains every word of `q`; exact tickers first.",
+			"Instruments listed now in any source whose name or ticker contains every word of `q`; exact tickers first. `sources` limits the search to some sources, as ids separated by commas.",
 		),
 		HttpApiEndpoint.get("events", "/events", {
 			// Bun closes idle responses after ten seconds, even mid-stream.

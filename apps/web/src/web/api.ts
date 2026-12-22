@@ -51,11 +51,11 @@ export const sourcesQuery = () =>
 		staleTime: 30_000,
 	})
 
-/** Instruments in every source matching `q`, for the search box's suggestions. */
-export const searchQuery = (q: string) =>
+/** Instruments in `sources` matching `q`, for the search box's suggestions. */
+export const searchQuery = (q: string, sources: readonly SourceId[]) =>
 	queryOptions({
-		queryKey: ["search", q],
-		queryFn: () => callApi((api) => api.sources.search({ query: { q, limit: 24 } })),
+		queryKey: ["search", q, sources],
+		queryFn: () => callApi((api) => api.sources.search({ query: { q, limit: 24, sources: sources.join(",") } })),
 		staleTime: 5 * 60_000,
 	})
 

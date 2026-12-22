@@ -71,7 +71,7 @@ export class Store extends Context.Service<
 		 * Instruments currently listed in any source whose name or ticker contains every word of `query`,
 		 * at most `limit`: exact tickers first, then tickers and names that start with the query.
 		 */
-		readonly search: (query: string, limit: number) => E<ReadonlyArray<SearchHit>>
+		readonly search: (query: string, limit: number, sources?: ReadonlyArray<string>) => E<ReadonlyArray<SearchHit>>
 	}
 >()("@fundstats/db/Store") {
 	static readonly layer = Layer.effect(
@@ -205,7 +205,11 @@ export class Store extends Context.Service<
 				})
 				.from(sourceSchedules)
 
-			const search = Effect.fn("Store.search")(function* (query: string, limit: number) {
+			const search = Effect.fn("Store.search")(function* (
+				query: string,
+				limit: number,
+				sources?: ReadonlyArray<string>,
+			) {
 				const terms = foldTerm(query).split(/\s+/).filter(Boolean)
 				if (terms.length === 0) return []
 				const whole = foldTerm(query).trim()
@@ -227,6 +231,7 @@ export class Store extends Context.Service<
 					select i.source, i.external_id, i.name, i.symbol, i.category
 					from ${instruments} i
 					where ${matches}
+					  ${sources ? sql`and i.source in ${sources}` : sql``}
 					  and i.last_seen_run_id = (
 						select id from ${collectionRuns}
 						where source = i.source and status = 'success'

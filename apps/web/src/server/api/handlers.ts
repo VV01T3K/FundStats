@@ -110,7 +110,7 @@ const SourcesHandlers = HttpApiBuilder.group(
 				}),
 			)
 			.handle("search", ({ query }) =>
-				store.search(query.q, query.limit ?? DEFAULT_SEARCH_LIMIT).pipe(
+				store.search(query.q, query.limit ?? DEFAULT_SEARCH_LIMIT, query.sources?.split(",")).pipe(
 					Effect.map((hits) => ({
 						query: query.q,
 						hits: hits.flatMap((hit) => (isSourceId(hit.source) ? [{ ...hit, source: hit.source }] : [])),

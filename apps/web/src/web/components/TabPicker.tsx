@@ -1,10 +1,10 @@
 import { SOURCES } from "@fundstats/shared/sources"
-import { ArrowDown, ArrowUp, GripVertical, Pencil } from "lucide-react"
+import { GripVertical, Pencil } from "lucide-react"
 
 import { labels as l } from "../labels.ts"
 import { useMode } from "../mode.ts"
 import { Popup } from "./Controls.tsx"
-import { useReorder } from "./Order.tsx"
+import { MoveButton, useReorder } from "./Order.tsx"
 
 export function TabPicker() {
 	const { preferred, saveTabs } = useMode()
@@ -46,22 +46,8 @@ export function TabPicker() {
 							<img src={icon} alt="" width={18} height={18} />
 							{name}
 						</label>
-						<button
-							type="button"
-							disabled={!i}
-							aria-label={l.moveUp + " · " + name}
-							onClick={() => move(id, order[i - 1]!)}
-						>
-							<ArrowUp />
-						</button>
-						<button
-							type="button"
-							disabled={i === tabs.length - 1}
-							aria-label={l.moveDown + " · " + name}
-							onClick={() => move(id, order[i + 1]!)}
-						>
-							<ArrowDown />
-						</button>
+						<MoveButton name={name} to={order[i - 1]} move={(to) => move(id, to)} up />
+						<MoveButton name={name} to={order[i + 1]} move={(to) => move(id, to)} />
 					</div>
 				)
 			})}

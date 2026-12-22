@@ -1741,7 +1741,7 @@ table th:first-child:has(~ th:nth-child(9)) {
 	font-size: 16px;
 	height: 42px;
 }
-.studio-pop button:disabled {
+.studio-pop button:is(:disabled, [aria-disabled="true"]) {
 	opacity: 0.5;
 }
 .scale-key {
@@ -2207,7 +2207,7 @@ th[draggable="true"]:hover,
 	border-radius: 7px;
 	color: var(--muted-foreground);
 }
-.studio-pop :is(h2 + button, .order-row button, .settings-pages button):enabled:hover {
+.studio-pop :is(h2 + button, .order-row button, .settings-pages button):enabled:not([aria-disabled="true"]):hover {
 	color: var(--primary);
 	background: var(--accent);
 }

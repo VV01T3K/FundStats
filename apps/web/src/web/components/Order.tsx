@@ -113,6 +113,31 @@ export function usePage<T>(items: readonly T[]) {
 	return { items: items.slice(start, start + size), start, pager, setPage, size }
 }
 
+/** Stays focusable at the end of the list, so moving a row there with the keyboard keeps the focus. */
+export function MoveButton<Id extends string>({
+	name,
+	to,
+	move,
+	up = false,
+}: {
+	name: string
+	to: Id | undefined
+	move: (to: Id) => void
+	up?: boolean
+}) {
+	const Icon = up ? ArrowUp : ArrowDown
+	return (
+		<button
+			type="button"
+			aria-disabled={!to}
+			aria-label={(up ? l.moveUp : l.moveDown) + " · " + name}
+			onClick={() => to && move(to)}
+		>
+			<Icon />
+		</button>
+	)
+}
+
 export function Order(props: Controls) {
 	const { config, view, update } = props
 	const { order, locks } = view.output
@@ -138,22 +163,8 @@ export function Order(props: Controls) {
 						<span>{start + i + 1}</span>
 						<span>{!locked && <GripVertical />}</span>
 						<strong>{name}</strong>
-						<button
-							type="button"
-							disabled={locked || !up}
-							aria-label={l.moveUp + " · " + name}
-							onClick={() => shift(up!)}
-						>
-							<ArrowUp />
-						</button>
-						<button
-							type="button"
-							disabled={locked || !down}
-							aria-label={l.moveDown + " · " + name}
-							onClick={() => shift(down!)}
-						>
-							<ArrowDown />
-						</button>
+						<MoveButton name={name} to={locked ? undefined : up} move={shift} up />
+						<MoveButton name={name} to={locked ? undefined : down} move={shift} />
 						<button
 							type="button"
 							aria-pressed={locked}
