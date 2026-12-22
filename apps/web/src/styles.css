@@ -479,10 +479,10 @@ td[data-field] span[data-highlighted] {
 	background: color-mix(in srgb, currentColor 11%, transparent);
 	font-weight: 700;
 }
-/* Beside the table when the page margin has room, over its edge when it does not. */
+/* Beside the table, in the page margin. */
 .table-jumps {
 	position: fixed;
-	right: max(4px, calc(var(--gutter) - 48px));
+	right: max(0px, calc(var(--gutter) - 48px));
 	bottom: 20px;
 	z-index: 3;
 	display: flex;
@@ -510,9 +510,27 @@ td[data-field] span[data-highlighted] {
 .table-jumps svg {
 	width: 17px;
 }
-@media (max-width: 820px) {
-	footer {
-		padding-right: 56px;
+/* The margin is too narrow for them here, so they take a row of their own. */
+@media (max-width: 1142px) {
+	html {
+		scroll-padding-bottom: 45px;
+	}
+	.table-jumps {
+		position: sticky;
+		bottom: 0;
+		flex-direction: row;
+		margin: 12px calc(-1 * var(--gutter)) 0;
+		border-width: 1px 0 0;
+		border-radius: 0;
+		box-shadow: none;
+	}
+	.table-jumps button {
+		flex: 1;
+		height: 44px;
+		border-radius: 0;
+	}
+	.table-jumps button + button {
+		border-width: 0 0 0 1px;
 	}
 }
 .instrument {
@@ -697,9 +715,12 @@ td[data-field] span[data-highlighted] {
 		padding: 6px 4px;
 		min-width: 52px;
 	}
+	:root {
+		--gutter: 4vw;
+	}
 	main,
 	footer {
-		padding: 20px 4vw;
+		padding: 20px var(--gutter);
 	}
 	h1 {
 		font-size: 24px;
