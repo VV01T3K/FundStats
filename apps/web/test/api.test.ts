@@ -225,6 +225,13 @@ layer(ApiTest)("HTTP API", (it) => {
 				btc.json.hits.map((hit: { externalId: string }) => hit.externalId),
 				["btc", "cbbtc"],
 			)
+			// The limit counts only the chosen sources.
+			yield* collected("mbank", [named("1", "Złoty Obligacji 50%", "0001"), named("2", "Zloto BTC", null)])
+			const chosen = yield* call("/api/v1/search?q=btc&limit=1&sources=mbank,coinpaprika")
+			assert.deepStrictEqual(
+				chosen.json.hits.map((hit: { source: string }) => hit.source),
+				["mbank"],
+			)
 			// Every word must match, Polish letters fold, and % is a literal character.
 			const zloty = yield* call("/api/v1/search?q=zloty%20obligacji")
 			assert.deepStrictEqual(

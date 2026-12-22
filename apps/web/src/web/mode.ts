@@ -4,14 +4,16 @@ import { createIsomorphicFn } from "@tanstack/react-start"
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react"
 
 import { hasViewSettings, parseViews, viewSession, withView, type Configuration, type Views } from "./configuration.ts"
-import { setPref, storageKey } from "./prefs.ts"
+import { setPref, setTabs, storageKey } from "./prefs.ts"
 import type { TableSearch } from "./search.ts"
 import { sourceParams } from "./sources.ts"
+import { readTabs, writeTabs, type Tab } from "./tabs.ts"
 
 function read(cookie: (name: string) => string | undefined) {
 	const prefs = cookie("prefs")?.split(".") ?? []
 	const views: Views = { ...parseViews(cookie("fs-simple") ?? "{}"), ...parseViews(cookie("fs-pro") ?? "{}") }
-	return { pro: prefs.includes("pro"), drag: prefs.includes("drag"), views }
+	const tabs = readTabs(cookie("tabs")?.split(".") ?? [])
+	return { pro: prefs.includes("pro"), drag: prefs.includes("drag"), tabs, views }
 }
 
 function clientCookie(name: string) {
@@ -84,25 +86,29 @@ export function useMode() {
 		}
 		navigate({ to: ".", replace: true, resetScroll: false, search: { ...query, mode: value } })
 	}
-	return { mode, preferred, save, changeMode }
+	function saveTabs(tabs: Tab[]) {
+		setTabs(tabs)
+		save({ ...preferred, tabs })
+	}
+	return { mode, preferred, save, changeMode, saveTabs }
 }
 
 export function useDisplay(source: SourceId, query: TableSearch) {
 	const { mode, preferred, save } = useMode()
 	const session = viewSession(preferred.views, source, mode, query)
 	const personalQuery: TableSearch = preferred.pro === (mode === "pro") ? {} : { mode }
-	function persist(views: Views, pro: boolean, drag = preferred.drag) {
+	function persist(views: Views, changed: Partial<Omit<Preferences, "views">> = {}) {
 		localStorage.setItem(storageKey, JSON.stringify(views))
 		mirror(views, preferred.views)
-		save({ views, pro, drag })
+		save({ ...preferred, ...changed, views })
 	}
 	function edit(next: TableSearch) {
 		const change = session.edit(next)
 		if ("query" in change) return change.query
-		persist(change.views, preferred.pro)
+		persist(change.views)
 	}
 	function keep() {
-		persist(session.keep(), preferred.pro)
+		persist(session.keep())
 	}
 	function snapshot(): Configuration {
 		const classes = document.documentElement.classList
@@ -116,12 +122,16 @@ export function useDisplay(source: SourceId, query: TableSearch) {
 				learned: classes.contains("learned"),
 				pro: preferred.pro,
 				drag: preferred.drag,
+				tabs: writeTabs(preferred.tabs),
 			},
 			views: withView(preferred.views, source, mode, session.saved),
 		}
 	}
 	function restore(config: Configuration) {
-		persist(config.views, config.preferences.pro, config.preferences.drag)
+		const { pro, drag } = config.preferences
+		const tabs = config.preferences.tabs ? readTabs(config.preferences.tabs) : preferred.tabs
+		persist(config.views, { pro, drag, tabs })
+		setTabs(tabs)
 		for (const key of ["dark", "sidebar", "learned", "pro", "drag"] as const) setPref(key, config.preferences[key])
 	}
 	return { search: session.search, shared: session.shared, mode, edit, keep, personalQuery, snapshot, restore }

@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import type { CollectionRun, SnapshotRow } from "@fundstats/shared/api"
+import { SOURCE_IDS } from "@fundstats/shared/sources"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 
@@ -21,6 +22,7 @@ import { moveColumn } from "#/web/order.ts"
 import { periodChange, resolveView, type TableSearch, validateTableSearch } from "#/web/search.ts"
 import { shortlist, histogram } from "#/web/shortlist.ts"
 import { TABLES } from "#/web/tables/index.ts"
+import { readTabs, writeTabs } from "#/web/tabs.ts"
 
 const run = (status: CollectionRun["status"], startedAt: DateTime.Utc): CollectionRun => ({
 	id: 1,
@@ -101,6 +103,46 @@ describe("shared views", () => {
 		const update = personal.edit({ ...personal.search, chart: true })
 		assert("views" in update)
 		assert.deepStrictEqual(update.views["pro.mbank"], { ...mine["pro.mbank"], chart: true })
+	})
+})
+
+describe("provider tabs", () => {
+	it("keeps the saved order and hidden tabs, and shows providers added since", () => {
+		const tabs = readTabs(["coingecko", "-mbank", "retired", "coingecko"])
+		assert.deepStrictEqual(tabs.slice(0, 2), [
+			{ id: "coingecko", visible: true },
+			{ id: "mbank", visible: false },
+		])
+		assert.deepStrictEqual(tabs.map((tab) => tab.id).toSorted(), [...SOURCE_IDS].toSorted())
+		assert.isTrue(tabs.slice(2).every((tab) => tab.visible))
+		assert.deepStrictEqual(readTabs(writeTabs(tabs)), tabs)
+	})
+	it("shows every tab when none is left visible", () => {
+		assert.isTrue(readTabs(SOURCE_IDS.map((id) => "-" + id)).every((tab) => tab.visible))
+	})
+	it("travels with an exported configuration", () => {
+		const file: Configuration = {
+			version: 1,
+			source: "mbank",
+			mode: "simple",
+			preferences: {
+				sidebar: false,
+				learned: false,
+				dark: false,
+				pro: false,
+				drag: false,
+				tabs: ["coingecko", "-mbank"],
+			},
+			views: { "simple.mbank": { mode: "simple" } },
+		}
+		const withTabs = (tabs: unknown) => ({ ...file, preferences: { ...file.preferences, tabs } })
+		assert.deepStrictEqual(readConfiguration(file), { config: file, dropped: false })
+		assert.deepStrictEqual(readConfiguration(withTabs(["-retired", "coingecko", "-mbank"])), {
+			config: file,
+			dropped: true,
+		})
+		assert.isUndefined(readConfiguration(withTabs("mbank")))
+		assert.isUndefined(readConfiguration(withTabs([1])))
 	})
 })
 

@@ -9,10 +9,11 @@ import { sourcesQuery } from "../api.ts"
 import { labels as l } from "../labels.ts"
 import { useMode } from "../mode.ts"
 import { setPref } from "../prefs.ts"
-import { sourceOrder, sourceParams } from "../sources.ts"
+import { sourceParams } from "../sources.ts"
+import { TabPicker } from "./TabPicker.tsx"
 
 export function SourceNav() {
-	const { mode, changeMode } = useMode()
+	const { mode, changeMode, preferred } = useMode()
 	const { data } = useQuery(sourcesQuery())
 	return (
 		<header id="top">
@@ -24,7 +25,8 @@ export function SourceNav() {
 					FundStats
 				</Link>
 				<nav aria-label={l.sources}>
-					{sourceOrder.map((id) => {
+					{preferred.tabs.map(({ id, visible }) => {
+						if (!visible) return null
 						const status = data?.find((item) => item.id === id)
 						return (
 							<Link
@@ -45,6 +47,7 @@ export function SourceNav() {
 							</Link>
 						)
 					})}
+					<TabPicker />
 				</nav>
 				<div className="mode segments" role="group" aria-label={l.mode}>
 					{(["simple", "pro"] as const).map((value) => (

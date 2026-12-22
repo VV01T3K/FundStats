@@ -213,6 +213,22 @@ nav img {
 	background: #fff;
 	border-radius: 50%;
 }
+.edit-tabs {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 10px 15px;
+	border-radius: 8px;
+	color: var(--muted-foreground);
+	font-size: 13px;
+}
+.edit-tabs svg {
+	width: 16px;
+}
+.edit-tabs:is(:hover, [data-state="open"]) {
+	color: var(--primary);
+	background: var(--accent);
+}
 button.theme {
 	width: fit-content;
 	padding: 0 12px;
@@ -640,6 +656,12 @@ td:nth-child(2) {
 	.brand {
 		padding: 0;
 	}
+	.edit-tabs {
+		padding: 0 10px;
+	}
+	.edit-tabs span {
+		display: none;
+	}
 	button.theme {
 		margin: 0;
 		padding: 0;
@@ -823,6 +845,12 @@ td:nth-child(2) {
 		gap: 9px;
 		padding: 11px 15px;
 		font-size: 14px;
+	}
+	:root:not(.sidebar) .edit-tabs {
+		padding: 0 10px;
+	}
+	:root:not(.sidebar) .edit-tabs span {
+		display: none;
 	}
 	:root:not(.sidebar) .brand {
 		padding-left: 0;
@@ -1713,7 +1741,7 @@ table th:first-child:has(~ th:nth-child(9)) {
 	font-size: 16px;
 	height: 42px;
 }
-.studio-pop button:disabled {
+.studio-pop button:is(:disabled, [aria-disabled="true"]) {
 	opacity: 0.5;
 }
 .scale-key {
@@ -2179,7 +2207,7 @@ th[draggable="true"]:hover,
 	border-radius: 7px;
 	color: var(--muted-foreground);
 }
-.studio-pop :is(h2 + button, .order-row button, .settings-pages button):enabled:hover {
+.studio-pop :is(h2 + button, .order-row button, .settings-pages button):enabled:not([aria-disabled="true"]):hover {
 	color: var(--primary);
 	background: var(--accent);
 }
@@ -2241,6 +2269,23 @@ th[draggable="true"]:hover,
 .order-row span {
 	width: 18px;
 	text-align: center;
+}
+.order-row label {
+	flex: 1;
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	color: var(--foreground);
+	font-size: 14px;
+	cursor: pointer;
+}
+.order-row input {
+	width: 17px;
+	height: 17px;
+	accent-color: var(--primary);
+}
+.studio-pop > .order-hint {
+	margin: 0 8px 6px;
 }
 .order-row strong {
 	flex: 1;
