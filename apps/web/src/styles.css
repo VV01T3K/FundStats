@@ -1559,6 +1559,15 @@ table th:first-child:has(~ th:nth-child(9)) {
 	grid-template-columns: repeat(auto-fit, minmax(min(315px, 100%), 1fr));
 	overflow: hidden;
 }
+/* One or two controls keep the width they have in a row of three. */
+@container (min-width: 981px) {
+	.strip:has(> .step:only-child) {
+		width: calc(100% / 3);
+	}
+	.strip:has(> .step:nth-child(2):last-child) {
+		width: calc(200% / 3);
+	}
+}
 .step {
 	position: relative;
 	padding: 16px 21px;
