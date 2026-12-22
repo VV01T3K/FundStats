@@ -10,6 +10,7 @@ import { SourceNav } from "#/web/components/SourceNav.tsx"
 import { labels as l } from "#/web/labels.ts"
 import { ModeContext, loadMode, usePreferences } from "#/web/mode.ts"
 import { restorePrefs } from "#/web/prefs.ts"
+import { palette } from "#/web/theme.ts"
 
 import appCss from "../styles.css?url"
 
@@ -48,8 +49,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootDocument({ children }: { children: ReactNode }) {
 	const preference = usePreferences(Route.useLoaderData().preferences)
+	const [state] = preference
 	return (
-		<html lang="en" suppressHydrationWarning>
+		<html
+			lang="en"
+			style={state.look === "custom" && state.theme ? palette(state.theme) : undefined}
+			suppressHydrationWarning
+		>
 			<head>
 				<script>{restorePrefs}</script>
 				<HeadContent />
