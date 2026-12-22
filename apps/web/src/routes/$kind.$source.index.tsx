@@ -35,8 +35,9 @@ function SourceTablePage() {
 	const view = resolveView(config, search)
 	// The value under a slider being dragged. Only the results use it; every edit starts from the saved view.
 	// It belongs to the view it was dragged in, so it lapses when that view changes.
-	const saved = JSON.stringify(search)
+	const saved = JSON.stringify([source, search])
 	const [draft, setDraft] = useState<{ saved: string; patch: TableSearch }>()
+	if (draft && draft.saved !== saved) setDraft(undefined)
 	const preview = (patch?: TableSearch) => setDraft(patch && { saved, patch })
 	const shown = draft?.saved === saved ? resolveView(config, { ...search, ...draft.patch }) : view
 	const results = useResults(config, shown, data.rows)

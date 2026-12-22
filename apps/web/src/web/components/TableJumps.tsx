@@ -36,6 +36,11 @@ export function TableJumps({ actions, ...settings }: SettingsProps & { actions: 
 		window.scrollTo(0, top)
 	}
 
+	function toggle(next: boolean) {
+		setOpen(next)
+		// Back at the top this copy goes away on closing, so focus moves to the button that stays.
+		if (!next && !away) actions.current!.querySelector<HTMLElement>(".customize")!.focus()
+	}
 	// Customize takes over once its own button has scrolled away, and stays while it is open.
 	const customize = away || open
 	if (!long && !customize) return null
@@ -54,7 +59,7 @@ export function TableJumps({ actions, ...settings }: SettingsProps & { actions: 
 					<Undo2 />
 				</button>
 			)}
-			{customize && <Settings {...settings} pinned onOpenChange={setOpen} />}
+			{customize && <Settings {...settings} pinned onOpenChange={toggle} />}
 			<button type="button" aria-label={l.jumpTop} title={l.jumpTop} onClick={() => jump(false)}>
 				<ArrowUpToLine />
 			</button>
