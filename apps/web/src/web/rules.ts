@@ -9,9 +9,9 @@ import { isSigned, type TableConfig } from "./tables/types.ts"
 const within = (n: number, { min = -Infinity, max = Infinity }: Bounds) => n >= min && n <= max
 
 export const groups = [
-	{ label: l.filterStep, help: l.filterHelp, kinds: ["range"] },
-	{ label: l.rankStep, help: l.rankHelp, kinds: ["first", "last"] },
-	{ label: l.highlightStep, help: l.highlightHelp, kinds: ["above", "move", "top", "bottom", "scale"] },
+	{ label: l.filterStep, kinds: ["range"] },
+	{ label: l.rankStep, kinds: ["first", "last"] },
+	{ label: l.highlightStep, kinds: ["above", "move", "top", "bottom", "scale"] },
 ] as const
 
 /** A new step, with a value that suits its measure. A filter starts without limits, so adding one hides nothing. */

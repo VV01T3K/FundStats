@@ -1,21 +1,40 @@
 import { useSortable } from "@dnd-kit/react/sortable"
-import { ChevronDown, GripVertical, X } from "lucide-react"
+import { ChevronDown, ChevronRight, GripVertical, Plus, X } from "lucide-react"
 import { Popover } from "radix-ui"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { type CSSProperties, type Ref, useRef, useState } from "react"
 
 import { labels as l } from "../labels.ts"
 import { groups, makeStep, type Stage } from "../rules.ts"
 import { canHighlight, isCount, isRank, type Step, type TableSearch } from "../search.ts"
-import { isSigned } from "../tables/types.ts"
+import { isSigned, type NumericColumn } from "../tables/types.ts"
 import { type Controls, Popup } from "./Controls.tsx"
 import { Sortable } from "./Sortable.tsx"
 import { stopsFor, Threshold } from "./Threshold.tsx"
+import { Tip } from "./Tip.tsx"
 
 type Kind = Step["kind"]
 
 const names = { ...l.rules, range: l.within, first: l.first, last: l.last }
 const groupOf = (kind: Kind) => groups[kind === "range" ? 0 : isRank(kind) ? 1 : 2]
 const effect = (kind: Kind) => (kind === "range" ? l.passed : isRank(kind) ? l.kept : l.marked)
+
+function Kinds({ column, current, choose }: { column: NumericColumn; current?: Kind; choose: (kind: Kind) => void }) {
+	return groups.map(({ label, kinds }) => (
+		<div className="step-menu" key={label}>
+			<strong>{label}</strong>
+			{kinds.map(
+				(kind) =>
+					(kind !== "move" || isSigned(column)) && (
+						<Popover.Close asChild key={kind}>
+							<button type="button" aria-pressed={current && kind === current} onClick={() => choose(kind)}>
+								{names[kind]}
+							</button>
+						</Popover.Close>
+					),
+			)}
+		</div>
+	))
+}
 
 interface Card {
 	id: number
@@ -28,9 +47,7 @@ interface CardProps {
 	index: number
 	steps: Step[]
 	config: Controls["config"]
-	/** The reader was sent here, so its measure takes the focus. */
-	sought: boolean
-	found: () => void
+	focus: Ref<HTMLButtonElement> | undefined
 	/** Swaps the rule for one of another kind or measure, with a value that suits it. */
 	choose: (kind: Kind, column: string) => void
 	set: (step: Step) => void
@@ -40,33 +57,12 @@ interface CardProps {
 	unlock: (open: boolean) => void
 }
 
-function RuleCard({
-	stage,
-	index,
-	steps,
-	config,
-	sought,
-	found,
-	choose,
-	set,
-	preview,
-	remove,
-	card,
-	unlock,
-}: CardProps) {
+function RuleCard({ stage, index, steps, config, focus, choose, set, preview, remove, card, unlock }: CardProps) {
 	const { step, column } = stage
 	const movable = steps.length > 1
 	const { ref, handleRef, isDragging } = useSortable({ id: card.id, index, disabled: !movable })
-	const measure = useRef<HTMLButtonElement>(null)
-	useEffect(() => {
-		if (!sought) return
-		measure.current!.focus()
-		found()
-	}, [sought, found])
 	const points = stopsFor(column, step.kind, config.stops)
 	const { label } = groupOf(step.kind)
-	/** Tells one card's buttons from another's. */
-	const which = ` ${label} ${index + 1}`
 	const first = points[0]!
 	const last = points.at(-1)!
 	function withValues(values: number[]): Step {
@@ -91,12 +87,12 @@ function RuleCard({
 			<div className="step">
 				<div className="step-head">
 					{movable && (
-						<button type="button" className="grip" ref={handleRef} aria-label={l.reorder + which} title={l.reorderHelp}>
+						<button type="button" className="grip" ref={handleRef} aria-label={l.reorder + " " + (index + 1)}>
 							<GripVertical />
 						</button>
 					)}
 					<Popup
-						label={l.stepKind}
+						label={l.ruleKind}
 						trigger={
 							<button type="button" className="step-kind">
 								{label}
@@ -104,30 +100,12 @@ function RuleCard({
 							</button>
 						}
 					>
-						{groups.map(({ label: group, kinds }) => (
-							<div className="step-menu" key={group}>
-								<strong>{group}</strong>
-								{kinds.map(
-									(kind) =>
-										(kind !== "move" || isSigned(column)) && (
-											<Popover.Close asChild key={kind}>
-												<button
-													type="button"
-													aria-pressed={kind === step.kind}
-													onClick={() => choose(kind, step.column)}
-												>
-													{names[kind]}
-												</button>
-											</Popover.Close>
-										),
-								)}
-							</div>
-						))}
+						<Kinds column={column} current={step.kind} choose={(kind) => choose(kind, step.column)} />
 					</Popup>
 					<Popup
 						label={l.chooseColumn}
 						trigger={
-							<button type="button" className="step-column" ref={measure}>
+							<button type="button" className="step-column" ref={focus}>
 								{column.header}
 								<ChevronDown />
 							</button>
@@ -177,7 +155,7 @@ function RuleCard({
 						preview={(values) => preview(values && withValues(values))}
 					/>
 				)}
-				<button type="button" className="step-remove" aria-label={l.remove + which} onClick={remove}>
+				<button type="button" className="step-remove" aria-label={l.remove + " " + (index + 1)} onClick={remove}>
 					<X />
 				</button>
 			</div>
@@ -194,16 +172,15 @@ export function Rules({
 	stages,
 	update,
 	preview,
-	sought,
-	seek,
-}: Controls & { stages: Stage[]; preview: (patch?: TableSearch) => void; sought: number | undefined }) {
+}: Controls & { stages: Stage[]; preview: (patch?: TableSearch) => void }) {
 	const { steps } = view.transforms
+	const added = useRef(false)
+	const latest = useRef<HTMLButtonElement>(null)
 	// A view holds only the values, so two alike rules are told apart here. Every edit that moves a rule moves its card.
 	const [known, setCards] = useState<Card[]>([])
 	const unused = Math.max(-1, ...known.map((card) => card.id)) + 1
 	const cards = steps.map((_, i) => known[i] ?? { id: unused + i, unlocked: false })
 	const unlock = (index: number, unlocked: boolean) => setCards(cards.with(index, { ...cards[index]!, unlocked }))
-	const found = useCallback(() => seek(undefined), [seek])
 	const patch = (next: Step[]): TableSearch => ({
 		steps: next,
 		period: view.period,
@@ -211,9 +188,49 @@ export function Rules({
 	})
 	const commit = (next: Step[]) => update(patch(next))
 	const replaced = (index: number, step: Step) => steps.map((current, i) => (i === index ? step : current))
+	const total = stages[0]?.before
 	return (
 		<div className="rules">
-			{stages.length > 0 ? (
+			<div className="rules-title">
+				<h2>{l.rulesTitle}</h2>
+				<Tip title={l.rulesTitle} text={l.rulesHelp} />
+				{stages.length > 0 && (
+					<div className="progression">
+						{total} {config.categories ? l.funds : l.coins}
+						{stages.map(({ step, count }, i) => (
+							<span key={cards[i]!.id}>
+								<ChevronRight />
+								<b style={{ minWidth: String(total).length + "ch" }}>{count}</b> {effect(step.kind)}
+							</span>
+						))}
+					</div>
+				)}
+				<Popup
+					label={l.add}
+					onCloseAutoFocus={(event) => {
+						// A rule just added gets the focus on its measure, the next thing to choose.
+						if (!added.current) return
+						added.current = false
+						event.preventDefault()
+						latest.current?.focus()
+					}}
+					trigger={
+						<button type="button" className="control primary">
+							<Plus />
+							{l.add}
+						</button>
+					}
+				>
+					<Kinds
+						column={config.columns.find((c) => c.id === view.period)!}
+						choose={(kind) => {
+							added.current = true
+							commit([...steps, makeStep(config, kind, view.period)])
+						}}
+					/>
+				</Popup>
+			</div>
+			{stages.length > 0 && (
 				<Sortable
 					from="handle"
 					move={(from, to) => {
@@ -221,7 +238,7 @@ export function Rules({
 						commit(moved(steps, from, to))
 					}}
 				>
-					<ol className="rule-list" data-rows={stages.length > 3}>
+					<ol className="rule-list" data-rows={stages.length > 3} style={{ "--rules": stages.length } as CSSProperties}>
 						{stages.map((stage, i) => (
 							<RuleCard
 								key={cards[i]!.id}
@@ -229,8 +246,7 @@ export function Rules({
 								index={i}
 								steps={steps}
 								config={config}
-								sought={sought === i}
-								found={found}
+								focus={i === stages.length - 1 ? latest : undefined}
 								choose={(kind, column) => {
 									unlock(i, false)
 									commit(replaced(i, makeStep(config, kind, column)))
@@ -247,8 +263,6 @@ export function Rules({
 						))}
 					</ol>
 				</Sortable>
-			) : (
-				<p className="no-steps">{l.noSteps}</p>
 			)}
 		</div>
 	)

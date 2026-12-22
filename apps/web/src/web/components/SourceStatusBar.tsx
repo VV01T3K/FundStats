@@ -9,7 +9,7 @@ import { formatDateTime } from "../format.ts"
 import { labels as l } from "../labels.ts"
 
 /** "Data as of" line, plus a visible warning when the source is stale or its last run failed. */
-export function SourceStatusBar({ status }: { readonly status: SourceStatus }) {
+export function SourceStatusBar({ status, total }: { readonly status: SourceStatus; readonly total: number }) {
 	const info = SOURCES[status.id]
 	const updated = status.lastSuccess?.finishedAt ?? status.lastSuccess?.startedAt
 	const failed = status.lastRun?.status === "failed"
@@ -17,7 +17,10 @@ export function SourceStatusBar({ status }: { readonly status: SourceStatus }) {
 	return (
 		<div className="space-y-3">
 			<div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-				<span>{updated ? l.updated + " " + formatDateTime(updated) : l.awaiting}</span>
+				<span>
+					{total} {info.kind === "fund" ? l.funds : l.coins}
+				</span>
+				<span>· {updated ? l.updated + " " + formatDateTime(updated) : l.awaiting}</span>
 				<a href={info.homepage} target="_blank" rel="noreferrer" className="underline underline-offset-4">
 					{info.name} ({info.currency})
 				</a>

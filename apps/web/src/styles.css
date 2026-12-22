@@ -1390,27 +1390,70 @@ button[data-active="true"],
 	width: 15px;
 	height: 15px;
 }
-.no-steps {
-	color: var(--muted-foreground);
-	font-size: 14px;
+.rules-title,
+.progression,
+.progression span {
+	display: flex;
+	align-items: center;
 }
+.rules-title {
+	gap: 8px;
+	margin-bottom: 12px;
+}
+.rules-title:last-child {
+	margin-bottom: 0;
+}
+.rules-title h2 {
+	font-size: 21px;
+}
+.rules-title .control {
+	flex: none;
+	height: 38px;
+	margin-left: auto;
+}
+.progression {
+	flex-wrap: wrap;
+	gap: 4px;
+	color: var(--muted-foreground);
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+}
+.progression span {
+	gap: 5px;
+}
+/* A count keeps its room as it changes, so the ones after it stay put. */
+.progression b {
+	font-weight: inherit;
+	text-align: right;
+}
+.progression svg {
+	width: 15px;
+}
+/* One strip. Up to three rules share it side by side, each a third of the full width. */
 .rule-list {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(315px, 100%), 1fr));
-	gap: 10px;
-}
-/* From the fourth rule on, each takes one line, so the list still reads from top to bottom. */
-.rule-list[data-rows="true"] {
-	grid-template-columns: 1fr;
-	gap: 6px;
-}
-.rule {
-	container: rule / inline-size;
+	overflow: hidden;
 	border-radius: 12px;
 	background: var(--muted);
 }
+@container (min-width: 981px) {
+	.rule-list[data-rows="false"] {
+		grid-template-columns: repeat(var(--rules), 1fr);
+		width: calc(100% / 3 * var(--rules));
+	}
+}
+.rule {
+	container: rule / inline-size;
+	background: var(--muted);
+	box-shadow:
+		-1px 0 var(--border),
+		0 -1px var(--border);
+}
 .rule[data-mark="true"] {
 	--primary: var(--marker);
+}
+.rule[data-dragging="true"] {
+	border-radius: 12px;
 }
 .step {
 	position: relative;
@@ -1852,6 +1895,9 @@ table tr.outside {
 		order: 2;
 		width: 100%;
 	}
+	.progression {
+		display: none;
+	}
 	.step-up span {
 		display: none;
 	}
@@ -1864,6 +1910,12 @@ table tr.outside {
 	}
 	.summary [role="status"] {
 		flex: 1 0 45%;
+	}
+	.rules-title {
+		margin-bottom: 8px;
+	}
+	.rules-title h2 {
+		font-size: 18px;
 	}
 	.step {
 		padding: 8px 12px 6px;
@@ -2054,16 +2106,7 @@ table th .column-menu[data-active="true"]:not([data-sorted="true"]) {
 	color: var(--muted-foreground);
 	font-size: 13px;
 }
-.column-cards {
-	border-top: 1px solid var(--border);
-	margin-top: 8px;
-	padding-top: 8px;
-}
-.column-cards small {
-	display: block;
-	font-weight: 400;
-}
-:is(.column-sort, .column-cards) button {
+.column-sort button {
 	display: flex;
 	align-items: center;
 	gap: 10px;
@@ -2073,11 +2116,8 @@ table th .column-menu[data-active="true"]:not([data-sorted="true"]) {
 	border-radius: 6px;
 	text-align: left;
 }
-:is(.column-sort, .column-cards) button:hover {
+.column-sort button:hover {
 	background: var(--accent);
-}
-.column-cards button {
-	padding-block: 7px;
 }
 .column-sort button[aria-pressed="true"] {
 	color: var(--primary);
@@ -2086,7 +2126,7 @@ table th .column-menu[data-active="true"]:not([data-sorted="true"]) {
 .column-sort span {
 	flex: 1;
 }
-:is(.column-sort, .column-cards) svg {
+.column-sort svg {
 	width: 17px;
 }
 .column-panel .facets {

@@ -1,14 +1,14 @@
 # FundStats Studio
 
-Simple answers two questions for someone checking the market. How did these funds or coins do over a period? Which moved most? The return period and a slider for gains and losses stay in sight above the results. A dismissible invitation opens Pro for people who want to combine filters, ranks and highlights.
+Simple answers two questions for someone checking the market. How did these funds or coins do over a period? Which moved most? The return period and a slider for gains and losses stay in sight above the results. A dismissible invitation opens Pro for people who want to build their own rules.
 
-Pro lets people compose a live sequence of filters, ranks and highlights. Its starting example for funds keeps one-year returns of at least 10%, takes the top five by momentum and highlights moves above 5% for the chosen period. These are editable examples, not recommendations. Up to three sit side by side as cards, with their sliders on one line. From the fourth on, each takes one line. A phone stacks them in execution order and keeps their values and counts visible.
+Pro lets people compose a sequence of live rules: filter, rank and highlight. Its starting example for funds keeps one-year returns of at least 10%, takes the top five by momentum and highlights moves above 5% for the chosen period. These are editable examples, not recommendations. Rules share one strip. Up to three sit side by side, with their sliders on one line. From the fourth on, each takes one line. A phone stacks them in execution order and keeps their values and counts visible.
 
 ## Structure
 
 - Source order and the landing source come from one list. The default navigation uses top tabs. Wider screens can use a sidebar with space for named collections of views and a watchlist in the future.
 - The title, collection time and export stay together. Customize opens from the last cell of the sticky table header and holds less frequent choices such as columns, order, row numbers and the returns chart.
-- The cards live on the main screen, with no title and no buttons to add one. A column's own menu adds a filter, a rank or a highlight for that column. A filter has two handles, and an end left on Any has no limit. A new filter starts without limits, so it hides nothing. Remove cards, or drag the handle to move one. The action and measure open menus. A slider shows only the value it will snap to, and the lock beside it opens an exact input. Each card shows its effect on the rows it received.
+- Rules live on the main screen. Their title line shows the count after each rule and holds one button to add another. A filter has two handles, and an end left on Any has no limit. A new filter starts without limits, so it hides nothing. Remove rules, or drag the handle to move one. The action and measure open menus. A slider shows only the value it will snap to, and the lock beside it opens an exact input. Each rule shows its effect on the rows it received.
 - A view describes the source, initial filters, ordered steps, sort, output columns and chart. Share links restore the view against the latest data. CSV captures only the current results in order.
 - A future Pipeline tab could show sources, transformations and the output with a preview below. The inspector would edit the selected step. Keep export destinations together for future formats and labels separate from stable identifiers for a Polish translation.
 
@@ -28,7 +28,7 @@ Customize separates column visibility, order and options. Long lists scroll insi
 
 ## Data semantics
 
-Search and source filters establish the group for percentile rank. Each card acts on the previous one’s rows. A rank cutoff keeps an exact number of known values, using instrument ID to break ties. Rank highlights include ties. Highlight-only mode shows the union of matching cells without recalculating the ranks. The median, share of gains and returns chart use the visible group’s known returns.
+Search and source filters establish the group for percentile rank. Each rule acts on the previous step’s rows. A rank cutoff keeps an exact number of known values, using instrument ID to break ties. Rank highlights include ties. Highlight-only mode shows the union of matching cells without recalculating the ranks. The median, share of gains and returns chart use the visible group’s known returns.
 
 When the last step that removes rows is a rank cutoff, show up to two more rows below a clear boundary. They stay outside totals and exports until the cutoff changes. Hide this preview in highlight-only mode.
 

@@ -134,30 +134,6 @@ export function periodChange(view: ResolvedView, id: string): TableSearch {
 	return { period: id, rank: rank ? follow(rank) : undefined, ...kept, sort: follow(sort.id) }
 }
 
-function defaultSteps(config: TableConfig, { threshold = config.defaultThreshold }: TableSearch): Step[] {
-	const above: Step = { kind: "above", column: "period", value: threshold }
-	return config.categories
-		? [{ kind: "range", column: "1y", min: 10 }, { kind: "first", column: "mom", value: 5 }, above]
-		: [{ kind: "range", column: "cap", min: 1e8 }, { kind: "first", column: "period", value: 5 }, above]
-}
-
-/** Pro views saved before its numbers were filtered with cards alone hold column ranges. They filtered first. */
-export function rangesToCards(config: TableConfig, search: TableSearch): TableSearch {
-	const all = Object.entries(search.ranges ?? {})
-	const cards = all.filter(([id]) => config.columns.some((c) => c.id === id))
-	if (search.mode !== "pro" || !cards.length) return search
-	const { ranges: _, ...rest } = search
-	const kept = all.filter(([id]) => id === "rank")
-	return {
-		...rest,
-		...(kept.length > 0 && { ranges: Object.fromEntries(kept) }),
-		steps: [
-			...cards.map(([column, bounds]): Step => ({ column, kind: "range", ...bounds })),
-			...(search.steps ?? defaultSteps(config, search)),
-		],
-	}
-}
-
 export function resolveView(config: TableConfig, search: TableSearch): ResolvedView {
 	const pro = search.mode === "pro"
 	const valid = (id: string) => fields(config).some((c) => c.id === id)
@@ -172,8 +148,19 @@ export function resolveView(config: TableConfig, search: TableSearch): ResolvedV
 	const category = config.categories ? (types.length > 1 ? types : (types[0] ?? "all")) : null
 	const threshold = search.threshold ?? config.defaultThreshold
 	const simple: Step = { kind: "move", column: "period", value: threshold }
+	const defaults: Step[] = config.categories
+		? [
+				{ kind: "range", column: "1y", min: 10 },
+				{ kind: "first", column: "mom", value: 5 },
+				{ kind: "above", column: "period", value: threshold },
+			]
+		: [
+				{ kind: "range", column: "cap", min: 1e8 },
+				{ kind: "first", column: "period", value: 5 },
+				{ kind: "above", column: "period", value: threshold },
+			]
 	const measure = (id: string) => (id === "period" ? period : id)
-	const steps = (pro ? (search.steps ?? defaultSteps(config, search)) : [simple])
+	const steps = (pro ? (search.steps ?? defaults) : [simple])
 		.map((step) => ({ ...step, column: measure(step.column) }))
 		.filter((step) => {
 			const column = config.columns.find((c) => c.id === step.column)

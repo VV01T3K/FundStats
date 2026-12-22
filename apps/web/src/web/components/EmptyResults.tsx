@@ -27,13 +27,13 @@ export function EmptyResults({
 				</>
 			) : blocked ? (
 				<>
-					{l.noHits(blocked.step.kind === "range" ? l.filterStep : l.rankStep)} · {blocked.column.header}
+					{l.noHits} · {blocked.column.header}
 					<button
 						type="button"
 						className="link"
 						onClick={() => update({ steps: view.transforms.steps.filter((_, i) => stages[i] !== blocked) })}
 					>
-						{l.removeStep}
+						{l.dropStep} {stages.indexOf(blocked) + 1}
 					</button>
 				</>
 			) : (

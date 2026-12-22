@@ -39,7 +39,7 @@ export function Columns({ config, view, update }: Controls) {
 						!view.pro && c.id === view.period
 							? l.periodColumn
 							: view.pro && view.transforms.steps.some((step) => step.column === c.id)
-								? l.stepColumn
+								? l.ruleColumn
 								: numbers.length === 1 && numbers[0]!.id === c.id
 									? l.lastColumn
 									: undefined

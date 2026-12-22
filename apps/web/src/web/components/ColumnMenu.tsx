@@ -1,22 +1,11 @@
 import { SOURCES } from "@fundstats/shared/sources"
-import {
-	ArrowDown,
-	ArrowDownWideNarrow,
-	ArrowUp,
-	ArrowUpNarrowWide,
-	Check,
-	ChevronDown,
-	Funnel,
-	Highlighter,
-	ListOrdered,
-} from "lucide-react"
+import { ArrowDown, ArrowDownWideNarrow, ArrowUp, ArrowUpNarrowWide, Check, ChevronDown, Funnel } from "lucide-react"
 import { Popover, Slider } from "radix-ui"
-import { useRef, useState } from "react"
+import { useState } from "react"
 
 import { roundedChange } from "../format.ts"
 import { labels as l } from "../labels.ts"
-import { groups, makeStep } from "../rules.ts"
-import type { Bounds, ResolvedView } from "../search.ts"
+import type { Bounds } from "../search.ts"
 import { isSigned, type Field, type NumericColumn } from "../tables/types.ts"
 import { activeFilters } from "./ActiveFilters.tsx"
 import { type Controls, FacetList } from "./Controls.tsx"
@@ -112,12 +101,6 @@ function Range({
 }
 
 type Props = Controls & { column: Field }
-/** Pro works on a number with cards above the table. The percentile has none, because it is worked out before them. */
-const hasCards = (view: ResolvedView, { id, format }: Field) => view.pro && format !== "text" && id !== "rank"
-/** Risk is a list of levels to tick here, so only the other numbers are filtered with a card. */
-const hasFilterCard = (view: ResolvedView, column: Field) => hasCards(view, column) && column.format !== "risk"
-const cardOf = (view: ResolvedView, id: string) =>
-	view.transforms.steps.findIndex((step) => step.kind === "range" && step.column === id)
 /** The search box covers names and symbols, and the tabs cover categories, so those columns only sort. */
 const filterable = ({ id, format }: Field) => format !== "text" || id === "family" || id === "asOf"
 function sortLabels({ id, format }: Field) {
@@ -125,8 +108,8 @@ function sortLabels({ id, format }: Field) {
 	return format === "text" ? { asc: l.alphabetic, desc: l.reverse } : { asc: l.ascending, desc: l.descending }
 }
 
-function Editor({ column: c, leave, ...props }: Props & { leave: () => void }) {
-	const { view, update, rows, config, seek } = props
+function Editor({ column: c, ...props }: Props) {
+	const { view, update, rows } = props
 	const { filter, sort } = view.transforms
 	const { id } = c
 	const numeric = c.format !== "text" && c.format !== "risk"
@@ -158,14 +141,6 @@ function Editor({ column: c, leave, ...props }: Props & { leave: () => void }) {
 		setBounds({})
 		update(Object.assign({}, ...active.map((item) => item.clear), facet && { [id]: undefined }))
 	}
-	const card = cardOf(view, id)
-	function openCard(kind: (typeof groups)[number]["kinds"][number]) {
-		leave()
-		if (kind === "range" && card >= 0) return seek(card)
-		const steps = [...view.transforms.steps, makeStep(config, kind, id)]
-		update({ steps, period: view.period })
-		seek(steps.length - 1)
-	}
 	return (
 		<>
 			{c.description && <p className="column-help">{c.description}</p>}
@@ -187,25 +162,7 @@ function Editor({ column: c, leave, ...props }: Props & { leave: () => void }) {
 					)
 				})}
 			</div>
-			{hasCards(view, c) && (
-				<div className="column-cards">
-					{groups.map(
-						({ label, help, kinds: [kind] }) =>
-							(kind !== "range" || hasFilterCard(view, c)) && (
-								<Popover.Close asChild key={kind}>
-									<button type="button" onClick={() => openCard(kind)}>
-										{kind === "range" ? <Funnel /> : kind === "first" ? <ListOrdered /> : <Highlighter />}
-										<span>
-											{label}
-											<small>{kind === "range" && card >= 0 ? l.showFilter : help}</small>
-										</span>
-									</button>
-								</Popover.Close>
-							),
-					)}
-				</div>
-			)}
-			{hasFilterCard(view, c) ? null : facet ? (
+			{facet ? (
 				<FacetList {...props} facet={facet} />
 			) : numeric ? (
 				<Range column={c} rows={rows} bounds={bounds} preview={setBounds} change={applyRange} unit={unit} />
@@ -222,7 +179,7 @@ function Editor({ column: c, leave, ...props }: Props & { leave: () => void }) {
 				)
 			)}
 			{invalid && <p role="alert">{l.invalidRange}</p>}
-			{filterable(c) && (!hasFilterCard(view, c) || active.length > 0) && (
+			{filterable(c) && (
 				<div className="column-footer">
 					<button type="button" className="control" disabled={!active.length && !invalid} onClick={clear}>
 						{l.clearFilter}
@@ -236,10 +193,7 @@ function Editor({ column: c, leave, ...props }: Props & { leave: () => void }) {
 export function ColumnMenu(props: Props) {
 	const { column, view } = props
 	const { sort } = view.transforms
-	const filters =
-		activeFilters(props).filter((item) => item.id === column.id).length +
-		(view.pro && cardOf(view, column.id) >= 0 ? 1 : 0)
-	const left = useRef(false)
+	const filters = activeFilters(props).filter((item) => item.id === column.id).length
 	const sorted = sort.id === column.id
 	const Direction = sort.desc ? ArrowDown : ArrowUp
 	const label = (filterable(column) ? l.menu : l.sortMenu) + " · " + column.header + (filters ? " · " + l.filtered : "")
@@ -267,13 +221,8 @@ export function ColumnMenu(props: Props) {
 					sideOffset={6}
 					collisionPadding={10}
 					className="studio-pop column-panel"
-					onCloseAutoFocus={(event) => {
-						// On the way to a card, the focus must not return here.
-						if (left.current) event.preventDefault()
-						left.current = false
-					}}
 				>
-					<Editor {...props} leave={() => (left.current = true)} />
+					<Editor {...props} />
 				</Popover.Content>
 			</Popover.Portal>
 		</Popover.Root>

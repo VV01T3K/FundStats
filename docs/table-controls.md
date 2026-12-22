@@ -14,7 +14,7 @@ and `TableActiveFilters.tsx`. Take the idea, not the exact behaviour.
     - a range or threshold for numbers;
     - values with counts for categories;
     - a date for dates.
-  - Pro sets filters, ranks and highlights in cards, and Simple sets its highlight with the slider, so each setting has one place.
+  - Highlight and rank live in the rules (Pro) or the slider (Simple), so each setting has one place.
 - Button icons:
   - the sort arrow is on the left;
   - the filter icon is on the right of the arrow (the reverse of ResearchCruiseApp);
@@ -30,13 +30,12 @@ and `TableActiveFilters.tsx`. Take the idea, not the exact behaviour.
 - Chips show only the filters set from a column. The search box and the tabs already show their own state.
 - Active filters are visible as removable chips ("Risk: High ×"), not as a "1 filter" count.
 
-## Filter, rank and highlight (Pro)
+## Rules (Pro)
 
-- They have no group name: "Shortlist" and "Rules" were both rejected. Each card says what it is.
-- There is no row of add buttons and no placeholder. A column's menu adds a card for that column.
+- The section is called Rules. Its title line holds the count after each rule ("257 funds › 73 pass › 5 kept") and one "Add control" button. No row of add buttons and no placeholders.
+- A column's menu does not add rules. It keeps its own range slider.
 - A filter is one slider with two handles. A handle on Any sets no limit. A new filter starts with both on Any, so it hides nothing.
-- In Pro, a number is filtered only with a card. In Simple, its range is in the column's menu.
-- Up to three cards sit side by side, with their sliders on one line. From the fourth on, each takes one line.
+- Rules share one strip, not separate cards. Up to three sit side by side, with their sliders on one line, and one or two do not stretch. From the fourth on, each takes one line.
 - The slider's thumb follows the pointer, but the value only ever shows a mark on the scale, the one it will snap to.
 - A lock beside the value opens it to any exact number. Locking it again snaps to the nearest mark. Simple's slider works the same way.
 

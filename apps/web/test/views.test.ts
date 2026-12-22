@@ -523,22 +523,6 @@ describe("source filters", () => {
 			{ column: "1y", kind: "range", max: 3 },
 		])
 	})
-	it("turns ranges saved in Pro into cards that filter first, and keeps the percentile's", () => {
-		const query = { mode: "pro", ranges: { "1y": { min: 10 }, rank: { min: 50 } }, rank: "1y" } as const
-		const { search } = viewSession({}, "mbank", "pro", query)
-		assert.deepStrictEqual(search.ranges, { rank: { min: 50 } })
-		assert.deepStrictEqual(search.steps, [
-			{ column: "1y", kind: "range", min: 10 },
-			{ column: "1y", kind: "range", min: 10 },
-			{ column: "mom", kind: "first", value: 5 },
-			{ column: "period", kind: "above", value: 5 },
-		])
-		assert.deepStrictEqual(viewSession({}, "mbank", "pro", search).search, search)
-		const saved = withView({}, "mbank", "pro", { ...query, steps: [] })["pro.mbank"]
-		assert.deepStrictEqual(saved?.steps, [{ column: "1y", kind: "range", min: 10 }])
-		const simple = { mode: "simple", ranges: { "1y": { min: 10 } } } as const
-		assert.deepStrictEqual(viewSession({}, "mbank", "simple", simple).search, simple)
-	})
 	it("a filter without limits leaves the rows just outside a rank in place", () => {
 		const steps = [
 			{ kind: "first", column: "1m", value: 2 },

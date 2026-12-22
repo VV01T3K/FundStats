@@ -1,7 +1,7 @@
 import { isSourceId, SOURCE_IDS, type SourceId } from "@fundstats/shared/sources"
 import * as Equal from "effect/Equal"
 
-import { rangesToCards, validateTableSearch, type TableSearch } from "./search.ts"
+import { validateTableSearch, type TableSearch } from "./search.ts"
 import { sourceOrder } from "./sources.ts"
 import { getTable } from "./tables/index.ts"
 import { fields, isSigned } from "./tables/types.ts"
@@ -63,7 +63,7 @@ function normalize(source: SourceId, mode: Mode, raw: Record<string, unknown>) {
 			const column = measures.get(step.column)
 			return column && (step.kind !== "move" || isSigned(column))
 		})
-	return rangesToCards(config, search)
+	return search
 }
 
 export function withView(views: Views, source: SourceId, mode: Mode, search: TableSearch): Views {
@@ -77,7 +77,7 @@ export function hasViewSettings(query: TableSearch) {
 export function viewSession(views: Views, source: SourceId, mode: Mode, query: TableSearch) {
 	const saved = views[`${mode}.${source}`] ?? { mode }
 	const shared = hasViewSettings(query)
-	const search = shared ? rangesToCards(getTable(source), { ...query, mode }) : saved
+	const search = shared ? { ...query, mode } : saved
 	function edit(next: TableSearch): { views: Views } | { query: TableSearch } {
 		if (!shared) return { views: withView(views, source, mode, next) }
 		const draft = normalize(source, mode, { ...next })

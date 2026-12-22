@@ -40,7 +40,6 @@ function SourceTablePage() {
 	if (draft && draft.saved !== saved) setDraft(undefined)
 	const preview = (patch?: TableSearch) => setDraft(patch && { saved, patch })
 	const shown = draft?.saved === saved ? resolveView(config, { ...search, ...draft.patch }) : view
-	const [sought, seek] = useState<number>()
 	const results = useResults(config, shown, data.rows)
 	// The summary may be about a period whose column is hidden.
 	const periods = config.columns.filter((c) => c.format === "percent")
@@ -63,7 +62,7 @@ function SourceTablePage() {
 			dir: desc ? "desc" : "asc",
 			period: view.period,
 		})
-	const controls = { config, view, update, rows: data.rows, seek }
+	const controls = { config, view, update, rows: data.rows }
 	const empty = !results.sorted.length && (
 		<EmptyResults {...controls} stages={results.stages} filteredCount={results.filteredCount} />
 	)
@@ -74,7 +73,7 @@ function SourceTablePage() {
 					<h1>
 						{info.name} {config.categories ? l.funds : l.coins}
 					</h1>
-					<SourceStatusBar status={data.source} />
+					<SourceStatusBar status={data.source} total={data.rows.length} />
 				</div>
 				<div className="actions">
 					<ExportMenu
@@ -110,14 +109,7 @@ function SourceTablePage() {
 			<div className="work">
 				<div className="sheet">
 					<div className="toolbar">
-						<Toolbar
-							key={source}
-							stages={results.stages}
-							{...controls}
-							changePeriod={changePeriod}
-							preview={preview}
-							sought={sought}
-						/>
+						<Toolbar key={source} stages={results.stages} {...controls} changePeriod={changePeriod} preview={preview} />
 						<div className="summary">
 							{view.pro ? (
 								<Choice label={l.summarize} items={periods} value={view.period} change={changePeriod} />

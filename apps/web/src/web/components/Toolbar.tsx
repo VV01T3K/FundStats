@@ -97,13 +97,11 @@ export function Toolbar({
 	changePeriod,
 	preview,
 	stages,
-	sought,
 	...props
 }: Controls & {
 	changePeriod: (id: string) => void
 	preview: (patch?: TableSearch) => void
 	stages: Stage[]
-	sought: number | undefined
 }) {
 	const { config, view, update } = props
 	const { filter } = view.transforms
@@ -130,7 +128,7 @@ export function Toolbar({
 			</div>
 			<ActiveFilters {...props} />
 			{view.pro ? (
-				<Rules stages={stages} preview={preview} sought={sought} {...props} />
+				<Rules stages={stages} preview={preview} {...props} />
 			) : (
 				stage?.step.kind === "move" && (
 					<>
