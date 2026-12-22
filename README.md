@@ -37,6 +37,7 @@ apps/
 packages/
   db/                  Drizzle schema, migrations (drizzle/), SQL client, Store (reads), RunStore (writes),
                        SourceLocks, Migrations; test/ has the Postgres test setup shared by the workspaces
+  clients/             typed clients of the upstream APIs, in the shape of distilled's SDKs and on its runtime
   shared/              source catalog, metric names and formulas, the HttpApi contract
 oxlint-plugin-fundstats/  custom lint rules, ported from t3code (MIT)
 scripts/               `bun run sync:repos`
@@ -211,23 +212,27 @@ Revisit these when the condition changes; last checked 2026-11-18.
   `apps/web/src/server/` edit picked up by `bun run dev` with one pool.
 - **Postgres 18.4**: the image is pinned by tag and digest in `compose.yaml`, `compose.dev.yaml` and
   `packages/db/test/postgres.ts`; refresh all three together.
-- **Effect 4.1.4**: `effect`, `@effect/vitest`, `@effect/platform-bun` and `@effect/sql-pg` share one catalog version
-  in `package.json`; upgrade them together, then `bun run sync:repos`.
+- **Effect 4.2.1**: `effect`, `@effect/vitest`, `@effect/platform-bun` and `@effect/sql-pg` share one catalog version
+  in `package.json`; upgrade them together, then `bun run sync:repos`. `@distilled.cloud/core` pins the Effect minor
+  version it works with, so check its peer dependency first.
 
 ## Add a source
 
 1. Add its metadata and default interval to `SOURCES` in `packages/shared/src/sources.ts`.
-2. Create `apps/collector/src/sources/<id>.ts` with `defineSource({ info, fetch, payload, normalize })`:
-   - `fetch`: build the request and call `fetchJson(id, request)`. You get a timeout per attempt (body
-     included), retries with backoff and typed errors from that helper. It returns the JSON undecoded.
-   - `payload`: the Schema for that JSON. The collector stores the JSON first and decodes it after, so a changed
-     upstream shape fails the run but keeps the response.
+2. Use the API's package from [distilled](https://github.com/alchemy-run/distilled) if there is one. If not, add
+   `packages/clients/src/<Name>.ts` with the operations you need, like the ones there: an operation has an input and
+   output schema and typed errors, so a distilled package can replace the file later.
+3. Create `apps/collector/src/sources/<id>.ts` with `defineSource({ info, fetch, payload, normalize })`:
+   - `fetch`: call the client's operation through `request(id, call)`. You get a timeout per attempt (body
+     included) and retries with backoff from that helper. It returns the JSON as received.
+   - `payload`: the operation's `output` schema. The collector stores the JSON first and decodes it after, so a
+     changed upstream shape fails the run but keeps the response.
    - `normalize`: a pure function from the decoded payload to `NormalizedRow[]`. Use the metric names in
      `packages/shared/src/metrics.ts`; add a new one there if needed.
-3. Register it in `apps/collector/src/sources/registry.ts`.
-4. Add a column config to `TABLES` in `apps/web/src/web/tables/index.ts`: columns, default sort, and optional
+4. Register it in `apps/collector/src/sources/registry.ts`.
+5. Add a column config to `TABLES` in `apps/web/src/web/tables/index.ts`: columns, default sort, and optional
    periods, thresholds or categories.
-5. Save a small real response under `apps/collector/test/fixtures/` and add a normalize test.
+6. Save a small real response under `apps/collector/test/fixtures/` and add a normalize test.
 
-TypeScript reports an error until steps 1, 3 and 4 all have the new id. The page is then served at
+TypeScript reports an error until steps 1, 4 and 5 all have the new id. The page is then served at
 `/funds/<id>` or `/crypto/<id>`, and the collector picks the source up on its next start.
