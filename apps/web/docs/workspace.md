@@ -21,12 +21,12 @@ The examples use local data.
 | Feature      | Desktop                                    | Phone                                           |
 | ------------ | ------------------------------------------ | ----------------------------------------------- |
 | Simple       | [Funds](screenshots/funds.png)             | [Funds](screenshots/fundphone.png)              |
-| Pro          | [Shortlist](screenshots/pro.png)           | [Shortlist](screenshots/phone-pro.png)          |
+| Pro          | [Rules](screenshots/pro.png)               | [Rules](screenshots/phone-pro.png)              |
 | Column menu  | [Sort and range](screenshots/column.png)   | [Sort and range](screenshots/column-mobile.png) |
 | Column order | [Position locks](screenshots/settings.png) | [Position locks](screenshots/order-mobile.png)  |
 
-Other examples show [adding a control](screenshots/menu.png), [drag preferences](screenshots/options.png), [the sidebar](screenshots/sidebar.png), [price history](screenshots/night.png) and [crypto](screenshots/crypto.png).
+Other examples show [changing a rule](screenshots/menu.png), [drag preferences](screenshots/options.png), [the sidebar](screenshots/sidebar.png), [price history](screenshots/night.png) and [crypto](screenshots/crypto.png).
 
 ## Data preparation
 
-The long-term goal is approachable visual data preparation. Sources feed transformations that produce outputs. The current view describes a fixed sequence of group filters, ranking and highlight rules, optional filtering to matches and sorting. The outputs are a table, summary and optional distribution chart. In Simple, one return period sets the main column, its highlight and the summary. In Pro, every control names its own column, and the summary's period changes only the summary and the chart. A future graph can expose those operations and add other sources and transforms.
+The long-term goal is approachable visual data preparation. Sources feed transformations that produce outputs. The current view describes a fixed sequence of group filters, ranking and highlight rules, optional filtering to matches and sorting. The outputs are a table, summary and optional distribution chart. In Simple, one return period sets the main column, its highlight and the summary. In Pro, every rule names its own column, and the summary's period changes only the summary and the chart. A future graph can expose those operations and add other sources and transforms.
