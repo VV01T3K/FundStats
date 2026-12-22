@@ -30,6 +30,8 @@ export function useReorder({ view, update }: Controls) {
 			"data-over": (over === id && drag !== id) || undefined,
 			onPointerMove: (e: PointerEvent) => {
 				if (e.pointerType === "mouse" || !e.isPrimary || !e.buttons) return
+				// React also bubbles events here from the column menu, which opens in a portal.
+				if (!e.currentTarget.contains(e.target as Node)) return
 				const to = touchTarget(e)
 				if (to !== id) {
 					e.currentTarget.setPointerCapture(e.pointerId)

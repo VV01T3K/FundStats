@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, GripVertical, Plus, X } from "lucide-react"
 import { Popover } from "radix-ui"
-import { useRef, useState } from "react"
+import { type PointerEvent, useRef, useState } from "react"
 
 import { formatCap } from "../format.ts"
 import { labels as l } from "../labels.ts"
@@ -47,12 +47,12 @@ export function Slider({
 	if (!points.includes(value)) points.push(value)
 	points.sort((a, b) => a - b)
 	const index = points.indexOf(value)
-	const bins = simple ? [] : histogram(stage, points)
+	const bins = simple || isCount(step.kind) ? [] : histogram(stage, points)
 	const peak = Math.max(1, ...bins.map((bin) => bin.total))
 	const label = (n: number) => (step.kind === "move" && n === 0 ? l.off : pretty(n, stage))
 	return (
 		<div className="threshold">
-			{!simple && (
+			{bins.length > 0 && (
 				<div className="bins" aria-hidden="true">
 					{bins.map((bin) => (
 						<i key={bin.bin} style={{ height: (bin.total / peak) * 100 + "%" }} data-lit={bin.matched > 0} />
@@ -155,11 +155,16 @@ function Actions({ column, choose }: { column: NumericColumn; choose: (kind: Kin
 	)
 }
 
+const suggestions = ["min", "first", "above"] as const
+
 export function Shortlist({ config, view, stages, update }: Controls & { stages: Stage[] }) {
 	const { steps } = view.transforms
 	const adding = useRef(false)
 	const latest = useRef<HTMLButtonElement>(null)
 	const [drag, setDrag] = useState<number | null>(null)
+	const [over, setOver] = useState<number | null>(null)
+	const dragged = useRef(false)
+	const start = useRef({ x: 0, y: 0 })
 	function commit(next: Step[]) {
 		update({
 			steps: next,
@@ -178,7 +183,7 @@ export function Shortlist({ config, view, stages, update }: Controls & { stages:
 		commit(next)
 	}
 	function choose(index: number, kind: Kind, column: string) {
-		const c = config.columns.find((x) => x.id === (column === "period" ? view.period : column))!
+		const c = config.columns.find((x) => x.id === column)!
 		const value = isCount(kind)
 			? 5
 			: c.format === "cap"
@@ -190,7 +195,12 @@ export function Shortlist({ config, view, stages, update }: Controls & { stages:
 						: config.defaultThreshold
 		change(index, { kind, column, value })
 	}
+	function stepAt(e: PointerEvent) {
+		const card = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-step]")
+		return card ? Number(card.dataset.step) : null
+	}
 	const current = config.columns.find((c) => c.id === view.period)!
+	const unused = suggestions.filter((kind) => !steps.some((step) => group(step.kind) === group(kind)))
 	return (
 		<div className="shortlist">
 			<div className="step-title">
@@ -227,46 +237,63 @@ export function Shortlist({ config, view, stages, update }: Controls & { stages:
 						column={current}
 						choose={(kind) => {
 							adding.current = true
-							choose(steps.length, kind, "period")
+							choose(steps.length, kind, view.period)
 						}}
 					/>
 				</Popup>
 			</div>
-			{!steps.length ? (
-				<p>{l.none}</p>
-			) : (
-				<div className="strip">
-					{stages.map((stage, i) => {
-						const { step, column } = stage
-						const set = (value: number) => change(i, { ...step, value })
-						return (
-							<div
-								className="step"
-								key={stage.id}
-								data-mark={!isFilter(step.kind) && !isRank(step.kind)}
-								onDragOver={(e) => {
-									if (drag !== null) e.preventDefault()
-								}}
-								onDrop={(e) => {
-									e.preventDefault()
-									if (drag !== null) move(drag, i)
-									setDrag(null)
-								}}
-							>
-								<div className="step-head">
+			{!steps.length && <p className="no-steps">{l.none}</p>}
+			<div className="strip" data-empty={!steps.length}>
+				{stages.map((stage, i) => {
+					const { step, column } = stage
+					const set = (value: number) => change(i, { ...step, value })
+					return (
+						<div
+							className="step"
+							key={stage.id}
+							data-mark={!isFilter(step.kind) && !isRank(step.kind)}
+							data-step={i}
+							data-moving={drag === i || undefined}
+							data-over={(drag !== null && drag !== i && over === i) || undefined}
+						>
+							<div className="step-head">
+								{steps.length > 1 && (
 									<Popup
 										label={l.reorder}
 										trigger={
 											<button
 												type="button"
-												draggable
+												className="grip"
 												aria-label={l.reorder + " " + (i + 1)}
-												onDragStart={(e) => {
+												title={l.reorderHint}
+												onPointerDown={(e) => {
+													if (e.button) return
+													e.currentTarget.setPointerCapture(e.pointerId)
+													dragged.current = false
+													start.current = { x: e.clientX, y: e.clientY }
 													setDrag(i)
-													e.dataTransfer.effectAllowed = "move"
-													e.dataTransfer.setData("text/plain", String(i))
 												}}
-												onDragEnd={() => setDrag(null)}
+												onPointerMove={(e) => {
+													if (drag === null) return
+													if (Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) > 5)
+														dragged.current = true
+													setOver(stepAt(e))
+												}}
+												onPointerUp={(e) => {
+													const to = stepAt(e)
+													if (drag !== null && to !== null && to !== i) move(i, to)
+													setDrag(null)
+													setOver(null)
+												}}
+												onPointerCancel={() => {
+													setDrag(null)
+													setOver(null)
+												}}
+												onClick={(e) => {
+													// A click ends every drag; only a plain click opens the menu.
+													if (dragged.current) e.preventDefault()
+													dragged.current = false
+												}}
 											>
 												<GripVertical />
 											</button>
@@ -285,76 +312,87 @@ export function Shortlist({ config, view, stages, update }: Controls & { stages:
 											</button>
 										</Popover.Close>
 									</Popup>
-									<Popup
-										label={l.steps}
-										trigger={
-											<button type="button">
-												{group(step.kind)}
-												<ChevronDown />
+								)}
+								<Popup
+									label={l.steps}
+									trigger={
+										<button type="button" className="step-kind">
+											{group(step.kind)}
+											<ChevronDown />
+										</button>
+									}
+								>
+									<Actions column={column} choose={(kind) => choose(i, kind, step.column)} />
+								</Popup>
+								<Popup
+									label={l.chooseColumn}
+									trigger={
+										<button type="button" className="step-column" ref={i === steps.length - 1 ? latest : undefined}>
+											{column.header}
+											<ChevronDown />
+										</button>
+									}
+								>
+									<strong>{l.chooseColumn}</strong>
+									{config.columns.map((next) => (
+										<Popover.Close key={next.id} asChild>
+											<button
+												type="button"
+												aria-pressed={step.column === next.id}
+												onClick={() => {
+													if (
+														(isSigned(next) === isSigned(column) && column.format === next.format) ||
+														isCount(step.kind)
+													)
+														change(i, { ...step, column: next.id })
+													else choose(i, step.kind === "move" && !isSigned(next) ? "above" : step.kind, next.id)
+												}}
+											>
+												{next.header}
 											</button>
-										}
-									>
-										<Actions column={column} choose={(kind) => choose(i, kind, step.column)} />
-									</Popup>
-									<Popup
-										label={l.chooseColumn}
-										trigger={
-											<button type="button" ref={i === steps.length - 1 ? latest : undefined}>
-												{column.header}
-												<ChevronDown />
-											</button>
-										}
-									>
-										<strong>{l.chooseColumn}</strong>
-										{[{ id: "period", header: l.selection + " · " + current.header }, ...config.columns].map((c) => (
-											<Popover.Close key={c.id} asChild>
-												<button
-													type="button"
-													aria-pressed={step.column === c.id}
-													onClick={() => {
-														const next = c.id === "period" ? current : config.columns.find((k) => k.id === c.id)!
-														if (
-															(isSigned(next) === isSigned(column) && column.format === next.format) ||
-															isCount(step.kind)
-														)
-															change(i, { ...step, column: c.id })
-														else choose(i, step.kind === "move" && !isSigned(next) ? "above" : step.kind, c.id)
-													}}
-												>
-													{c.header}
-												</button>
-											</Popover.Close>
-										))}
-									</Popup>
-									<button
-										type="button"
-										aria-label={l.remove + " " + (i + 1)}
-										onClick={() => commit(steps.filter((_, k) => k !== i))}
-									>
-										<X />
-									</button>
-								</div>
-								<div className="step-body">
-									<div className="reading">
-										<span>
-											{names[step.kind]}{" "}
-											{step.kind !== "scale" && step.kind !== "off" && <StepValue stage={stage} change={set} />}
-										</span>
-										<small>
-											{stage.count} {l.of} {stage.before} {effect(step.kind)}
-										</small>
-									</div>
-									{step.kind === "scale" ? (
-										<small className="scale-key">{l.help.scale}</small>
-									) : (
-										step.kind !== "off" && <Slider stage={stage} stops={config.stops} change={set} />
-									)}
-								</div>
+										</Popover.Close>
+									))}
+								</Popup>
+								<button
+									type="button"
+									aria-label={l.remove + " " + (i + 1)}
+									onClick={() => commit(steps.filter((_, k) => k !== i))}
+								>
+									<X />
+								</button>
 							</div>
-						)
-					})}
-				</div>
-			)}
+							<div className="step-body">
+								<div className="reading">
+									<span>
+										{names[step.kind]}{" "}
+										{step.kind !== "scale" && step.kind !== "off" && <StepValue stage={stage} change={set} />}
+									</span>
+									<small>
+										{stage.count} {l.of} {stage.before} {effect(step.kind)}
+									</small>
+								</div>
+								{step.kind === "scale" ? (
+									<small className="scale-key">{l.help.scale}</small>
+								) : (
+									step.kind !== "off" && <Slider stage={stage} stops={config.stops} change={set} />
+								)}
+							</div>
+						</div>
+					)
+				})}
+				{unused.slice(0, Math.max(0, 3 - steps.length)).map((kind) => (
+					<button
+						type="button"
+						className="suggestion"
+						key={kind}
+						onClick={() => choose(steps.length, kind, view.period)}
+					>
+						<Plus />
+						<strong>{group(kind)}</strong>
+						<span>{l.suggestions[kind]}</span>
+					</button>
+				))}
+			</div>
 		</div>
 	)
 }

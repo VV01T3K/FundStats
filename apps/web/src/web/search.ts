@@ -9,9 +9,6 @@ export type Step = { column: string; kind: Rule["kind"] | "min" | "max" | "first
 export const isRank = (kind: Step["kind"]) => kind === "first" || kind === "last"
 export const isFilter = (kind: Step["kind"]) => kind === "min" || kind === "max"
 export const isCount = (kind: Step["kind"]) => isRank(kind) || kind === "top" || kind === "bottom"
-export function target(step: Step, period: string) {
-	return step.column === "period" ? period : step.column
-}
 export function canHighlight(step: Step) {
 	return (
 		!isRank(step.kind) && !isFilter(step.kind) && step.kind !== "off" && !(step.kind === "move" && step.value === 0)
@@ -127,6 +124,15 @@ export interface ResolvedView {
 	output: { columns: string[]; chart: boolean; order: string[]; locks: Locks }
 }
 
+/** Simple has one period behind the main column, sort, rank and highlight. In Pro it only picks what the summary shows. */
+export function periodChange(view: ResolvedView, id: string): TableSearch {
+	const { sort, rank, steps } = view.transforms
+	const kept = { sort: sort.id, dir: sort.desc ? ("desc" as const) : ("asc" as const) }
+	if (view.pro) return { period: id, columns: view.output.columns.join(","), steps, rank: rank ?? undefined, ...kept }
+	const follow = (column: string) => (column === view.period ? id : column)
+	return { period: id, rank: rank ? follow(rank) : undefined, ...kept, sort: follow(sort.id) }
+}
+
 export function resolveView(config: TableConfig, search: TableSearch): ResolvedView {
 	const pro = search.mode === "pro"
 	const valid = (id: string) => fields(config).some((c) => c.id === id)
@@ -152,33 +158,22 @@ export function resolveView(config: TableConfig, search: TableSearch): ResolvedV
 				{ kind: "first", column: "period", value: 5 },
 				{ kind: "above", column: "period", value: threshold },
 			]
-	const steps = pro
-		? (search.steps ?? defaults).filter((step) => {
-				const column = config.columns.find((c) => c.id === target(step, period))
-				return column && (step.kind !== "move" || isSigned(column))
-			})
-		: [
-				simple,
-				...(search.steps ?? []).filter(
-					(step) => canHighlight(step) && config.columns.some((c) => c.id === step.column && c.id !== period),
-				),
-			]
+	const measure = (id: string) => (id === "period" ? period : id)
+	const steps = (pro ? (search.steps ?? defaults) : [simple])
+		.map((step) => ({ ...step, column: measure(step.column) }))
+		.filter((step) => {
+			const column = config.columns.find((c) => c.id === step.column)
+			return column && (step.kind !== "move" || isSigned(column))
+		})
 	const cutoff = steps.findLast((step) => isRank(step.kind))
-	const leading = cutoff ? target(cutoff, period) : period
+	const leading = cutoff?.column ?? period
 	const base = config.categories ? (pro ? ["3m", "1y", "risk"] : ["1y"]) : ["price", "cap"]
 	const extra = search.columns?.split(",") ?? base
-	const required = [
-		period,
-		...Object.keys(search.locks ?? {}).filter(valid),
-		...steps.map((step) => target(step, period)),
-	]
+	const required = [period, ...Object.keys(search.locks ?? {}).filter(valid), ...steps.map((step) => step.column)]
 	const columns = [...new Set([...required, ...extra.filter(valid)])]
 	if (search.sort && valid(search.sort) && !search.columns && !columns.includes(search.sort)) columns.push(search.sort)
-	const rank =
-		search.rank === "period" ||
-		(search.rank && columns.includes(search.rank) && config.columns.some((c) => c.id === search.rank))
-			? search.rank
-			: null
+	const ranked = search.rank && measure(search.rank)
+	const rank = ranked && columns.includes(ranked) && config.columns.some((c) => c.id === ranked) ? ranked : null
 	const ranges = Object.fromEntries(
 		Object.entries(search.ranges ?? {}).filter(
 			([id]) => (id === "rank" && rank) || config.columns.some((c) => c.id === id),

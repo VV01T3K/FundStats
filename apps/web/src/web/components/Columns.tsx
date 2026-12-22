@@ -1,7 +1,6 @@
 import { useState } from "react"
 
 import { labels as l } from "../labels.ts"
-import { target } from "../search.ts"
 import { fields } from "../tables/types.ts"
 import { type Controls, Segments } from "./Controls.tsx"
 import { usePage } from "./Order.tsx"
@@ -40,7 +39,7 @@ export function Columns({ config, view, update }: Controls) {
 				const fixed =
 					c.id === view.period ||
 					Object.hasOwn(view.output.locks, c.id) ||
-					view.transforms.steps.some((step) => target(step, view.period) === c.id)
+					view.transforms.steps.some((step) => step.column === c.id)
 				return (
 					<div key={c.id} className="check">
 						<label title={fixed ? l.fixed : undefined}>

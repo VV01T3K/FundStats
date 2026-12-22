@@ -18,7 +18,7 @@ import { filterRows } from "#/web/filters.ts"
 import { formatPercent, isHighlighted, metricFormat } from "#/web/format.ts"
 import { chartSeries, toPoints, coveredRanges, pickRange, rangeWindow, clip } from "#/web/history.ts"
 import { moveColumn } from "#/web/order.ts"
-import { resolveView, validateTableSearch } from "#/web/search.ts"
+import { periodChange, resolveView, type TableSearch, validateTableSearch } from "#/web/search.ts"
 import { shortlist, histogram } from "#/web/shortlist.ts"
 import { TABLES } from "#/web/tables/index.ts"
 
@@ -262,7 +262,7 @@ describe("table view search params", () => {
 			const simple = resolveView(config, {})
 			const pro = resolveView(config, validateTableSearch({ mode: "pro" }))
 			assert.deepStrictEqual(simple.transforms.steps, [
-				{ kind: "move", column: "period", value: config.defaultThreshold },
+				{ kind: "move", column: config.defaultSort, value: config.defaultThreshold },
 			])
 			assert.deepStrictEqual(
 				pro.transforms.steps.map((s) => s.kind),
@@ -271,6 +271,42 @@ describe("table view search params", () => {
 			assert.include(config.stops, config.defaultThreshold)
 			assert.include(pro.output.columns, pro.period)
 			assert.include(pro.output.columns, pro.transforms.sort.id)
+		}
+	})
+	it("keeps Simple to its one highlight, even when a link carries more steps", () => {
+		const view = resolveView(
+			TABLES.mbank,
+			validateTableSearch({ mode: "simple", steps: [{ column: "mom", kind: "top", value: 3 }] }),
+		)
+		assert.deepStrictEqual(
+			view.transforms.steps.map((s) => s.kind),
+			["move"],
+		)
+		assert.notInclude(view.output.columns, "mom")
+	})
+	it("Simple: changing the period moves only a sort that was on the old period", () => {
+		const change = (search: TableSearch) => {
+			const next = { ...search, ...periodChange(resolveView(TABLES.mbank, search), "3m") }
+			return resolveView(TABLES.mbank, next)
+		}
+		const plain = change({ period: "1m" })
+		assert.deepStrictEqual(plain.transforms.sort, { id: "3m", desc: true })
+		assert.strictEqual(plain.transforms.steps[0]?.column, "3m")
+		assert.notInclude(plain.output.columns, "1m")
+		assert.deepStrictEqual(change({ period: "1m", sort: "1m", dir: "asc" }).transforms.sort, { id: "3m", desc: false })
+		assert.deepStrictEqual(change({ period: "1m", sort: "name", dir: "asc" }).transforms.sort, {
+			id: "name",
+			desc: false,
+		})
+		assert.strictEqual(change({ period: "1m", rank: "period" }).transforms.rank, "3m")
+	})
+	it("Pro: choosing what the summary shows changes nothing else", () => {
+		for (const raw of [{ mode: "pro" }, { mode: "pro", steps: [], rank: "period" }] as const) {
+			const search = validateTableSearch(raw)
+			const before = resolveView(TABLES.mbank, search)
+			const after = resolveView(TABLES.mbank, { ...search, ...periodChange(before, "1y") })
+			assert.strictEqual(after.period, "1y")
+			assert.deepStrictEqual({ ...after, period: before.period }, before)
 		}
 	})
 	it("round-trips an ordered list, including repeated measures, a market rank and an empty list", () => {
@@ -282,7 +318,10 @@ describe("table view search params", () => {
 		const raw = { mode: "pro", period: "24h", columns: "price", steps }
 		const view = resolveView(TABLES.coingecko, validateTableSearch(JSON.parse(JSON.stringify(raw))))
 		assert.deepStrictEqual(view.output.columns, ["24h", "price", "marketRank"])
-		assert.deepStrictEqual(view.transforms.steps, steps)
+		assert.deepStrictEqual(
+			view.transforms.steps,
+			steps.map((s) => (s.column === "period" ? { ...s, column: "24h" } : s)),
+		)
 		assert.deepStrictEqual(
 			resolveView(TABLES.coingecko, validateTableSearch({ ...raw, steps: [] })).transforms.steps,
 			[],

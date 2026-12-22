@@ -5,19 +5,20 @@ import { Link2 } from "lucide-react"
 
 import { distribution, valuationCutoff, summary } from "#/web/analysis.ts"
 import { latestQuery } from "#/web/api.ts"
+import { Choice } from "#/web/components/Controls.tsx"
 import { DataTable } from "#/web/components/DataTable.tsx"
 import { Distribution } from "#/web/components/Distribution.tsx"
 import { ExportMenu } from "#/web/components/ExportMenu.tsx"
 import { Settings } from "#/web/components/Settings.tsx"
 import { SourceStatusBar } from "#/web/components/SourceStatusBar.tsx"
 import { TableJumps } from "#/web/components/TableJumps.tsx"
-import { Toolbar, PeriodPicker } from "#/web/components/Toolbar.tsx"
+import { Toolbar } from "#/web/components/Toolbar.tsx"
 import { csv } from "#/web/csv.ts"
 import { formatPercent } from "#/web/format.ts"
 import { labels as l } from "#/web/labels.ts"
 import { useDisplay } from "#/web/mode.ts"
 import { useResults } from "#/web/results.ts"
-import { canHighlight, resolveView, type TableSearch } from "#/web/search.ts"
+import { canHighlight, periodChange, resolveView, type TableSearch } from "#/web/search.ts"
 import { getTable } from "#/web/tables/index.ts"
 
 export const Route = createFileRoute("/$kind/$source/")({ component: SourceTablePage })
@@ -35,14 +36,7 @@ function SourceTablePage() {
 	const period = results.numeric.find((c) => c.id === view.period)!
 	const { values } = distribution(results.sorted, period)
 	const totals = summary(values)
-	function changePeriod(id: string) {
-		update({
-			period: id,
-			sort: undefined,
-			dir: undefined,
-			rank: view.transforms.rank === id ? "period" : (view.transforms.rank ?? undefined),
-		})
-	}
+	const changePeriod = (id: string) => update(periodChange(view, id))
 	const replace = (next: TableSearch) => navigate({ search: next, replace: true, resetScroll: false })
 	function change(next: TableSearch) {
 		const draft = edit(next)
@@ -110,9 +104,18 @@ function SourceTablePage() {
 							total={results.sorted.length}
 						/>
 						<div className="summary">
+							{view.pro ? (
+								<Choice
+									label={l.summarize}
+									items={results.numeric.filter((c) => c.format === "percent")}
+									value={view.period}
+									change={changePeriod}
+								/>
+							) : (
+								totals && <span>{period.header}</span>
+							)}
 							{totals && (
 								<>
-									<PeriodPicker config={config} view={view} changePeriod={changePeriod} />
 									<span>
 										{l.median} <strong>{formatPercent(totals.median)}</strong>
 									</span>
@@ -139,7 +142,7 @@ function SourceTablePage() {
 						</div>
 					</div>
 					{results.sorted.length > 0 && view.output.chart && <Distribution values={values} period={period.header} />}
-					{results.sorted.length > 0 && (
+					{data.rows.length > 0 && (
 						<DataTable
 							key={source + mode}
 							cutoff={valuationCutoff(data.rows)}
@@ -148,9 +151,9 @@ function SourceTablePage() {
 							onSortChange={sortBy}
 						/>
 					)}
-					<TableJumps key={source} />
 				</div>
 			</div>
+			<TableJumps key={source} />
 		</section>
 	)
 }

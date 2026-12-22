@@ -13,11 +13,12 @@ and `TableActiveFilters.tsx`. Take the idea, not the exact behaviour.
   - that column's own options and settings. Each column type has controls that fit it, for example:
     - a range or threshold for numbers;
     - values with counts for categories;
-    - a date for dates;
-    - highlight, rank and other data controls where they make sense.
+    - a date for dates.
+  - Highlight and rank live in the Shortlist (Pro) or the slider (Simple), so each setting has one place.
 - Button icons:
   - the sort arrow is on the left;
-  - the filter icon is on the right of the arrow (the reverse of ResearchCruiseApp).
+  - the filter icon is on the right of the arrow (the reverse of ResearchCruiseApp);
+  - the button always shows, with a border, like the one in ResearchCruiseApp.
 - Don't show a sort arrow on every column at once. Only the sorted column shows its arrow. Other columns show a quiet idle state.
 - Active filters are visible as removable chips ("Risk: High ×"), not as a "1 filter" count.
 
@@ -36,6 +37,7 @@ and `TableActiveFilters.tsx`. Take the idea, not the exact behaviour.
 
 ## Scroll navigation
 
+- The buttons are a small vertical stack, pinned at the bottom right beside the table.
 - One click jumps to the top of the table, one click to the bottom.
 - A "go back" action returns to where the user last was before a jump. Example:
   1. Jump to the bottom.
