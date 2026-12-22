@@ -1,7 +1,7 @@
 import { SOURCES } from "@fundstats/shared/sources"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { Moon, Sun, PanelLeft, PanelTop } from "lucide-react"
+import { PanelLeft, PanelTop } from "lucide-react"
 
 import { Button } from "#/components/ui/button"
 
@@ -11,6 +11,7 @@ import { useMode } from "../mode.ts"
 import { setPref } from "../prefs.ts"
 import { sourceParams } from "../sources.ts"
 import { TabPicker } from "./TabPicker.tsx"
+import { ThemeSwitch } from "./ThemeSwitch.tsx"
 
 export function SourceNav() {
 	const { mode, changeMode, preferred } = useMode()
@@ -67,16 +68,7 @@ export function SourceNav() {
 							<span>{l.tabs}</span>
 						</span>
 					</Button>
-					<Button variant="ghost" size="icon" type="button" className="theme" onClick={() => setPref("dark")}>
-						<span className="dark:hidden">
-							<Moon />
-							<span className="theme-label">{l.dark}</span>
-						</span>
-						<span className="hidden dark:block">
-							<Sun />
-							<span className="theme-label">{l.light}</span>
-						</span>
-					</Button>
+					<ThemeSwitch />
 				</div>
 			</div>
 		</header>
