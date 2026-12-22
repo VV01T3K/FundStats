@@ -213,7 +213,7 @@ export function Toolbar({
 							<button
 								type="button"
 								className="link"
-								onClick={() => update({ steps: stages.filter((s) => s !== blocked).map((s) => s.step) })}
+								onClick={() => update({ steps: view.transforms.steps.filter((_, i) => stages[i] !== blocked) })}
 							>
 								{l.dropStep} {stages.indexOf(blocked) + 1}
 							</button>

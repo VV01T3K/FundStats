@@ -1747,7 +1747,7 @@ td[data-field] span[data-highlighted] {
 [data-pro="true"] .name-line {
 	align-items: baseline;
 }
-table .cut td {
+table .cut td:first-child {
 	background: var(--muted);
 	height: 44px;
 }

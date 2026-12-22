@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, GripVertical, Plus, X } from "lucide-react"
 import { Popover } from "radix-ui"
-import { type PointerEvent, startTransition, useRef, useState } from "react"
+import { type PointerEvent, startTransition, useEffect, useRef, useState } from "react"
 
 import { formatCap } from "../format.ts"
 import { labels as l } from "../labels.ts"
@@ -56,7 +56,7 @@ export function Slider({
 }) {
 	const { column, step } = stage
 	// The stops stay as they were when the drag began, while the value moves between them.
-	const [drag, setDrag] = useState<{ points: number[]; position: number }>()
+	const [drag, setDrag] = useState<{ pointer: number; points: number[]; from: number; position: number }>()
 	const value = step.value
 	const points = drag?.points ?? [...new Set([...stopsFor(column, step.kind, stops), value])].sort((a, b) => a - b)
 	const position = drag?.position ?? points.indexOf(value)
@@ -64,21 +64,22 @@ export function Slider({
 	const bins = simple || isCount(step.kind) ? [] : histogram(stage, points)
 	const peak = Math.max(1, ...bins.map((bin) => bin.total))
 	const label = (n: number) => (step.kind === "move" && n === 0 ? l.off : pretty(n, stage))
-	function grab(input: HTMLInputElement) {
-		const saved = points.indexOf(value)
-		setDrag({ points, position: saved })
-		const end = new AbortController()
-		function release(event: Event) {
-			end.abort()
+	useEffect(() => {
+		if (!drag) return
+		function release(event: globalThis.PointerEvent) {
+			if (event.pointerId !== drag!.pointer) return
 			setDrag(undefined)
-			const stop = Math.round(input.valueAsNumber)
-			if (event.type === "pointercancel" || stop === saved) preview(undefined)
-			else change(points[stop]!)
+			if (event.type === "pointercancel" || nearest === drag!.points[drag!.from]) preview(undefined)
+			else change(nearest)
 		}
 		// The pointer can be released anywhere on the page.
-		window.addEventListener("pointerup", release, { signal: end.signal })
-		window.addEventListener("pointercancel", release, { signal: end.signal })
-	}
+		window.addEventListener("pointerup", release)
+		window.addEventListener("pointercancel", release)
+		return () => {
+			window.removeEventListener("pointerup", release)
+			window.removeEventListener("pointercancel", release)
+		}
+	})
 	return (
 		<div className="threshold">
 			{bins.length > 0 && (
@@ -105,12 +106,12 @@ export function Slider({
 					value={position}
 					style={{ backgroundSize: (position / (points.length - 1)) * 100 + "% 4px, 100% 4px" }}
 					onPointerDown={(e) => {
-						if (!e.button) grab(e.currentTarget)
+						if (!e.button && !drag) setDrag({ pointer: e.pointerId, points, from: position, position })
 					}}
 					onChange={(e) => {
 						const next = e.target.valueAsNumber
 						if (!drag) return change(points[next]!)
-						setDrag({ points, position: next })
+						setDrag({ ...drag, position: next })
 						startTransition(() => preview(between(points, next, stage)))
 					}}
 				/>
