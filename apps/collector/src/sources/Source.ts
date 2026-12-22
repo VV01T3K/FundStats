@@ -62,14 +62,26 @@ const REQUEST_TIMEOUT = "30 seconds"
 
 const USER_AGENT = "FundStats/2.0"
 
-/** A stalled upstream cannot hold a run: each attempt gets REQUEST_TIMEOUT, its body included. */
+/** A stalled upstream cannot hold a run: each request gets REQUEST_TIMEOUT, its body included. */
 const boundedAttempts = Layer.effect(
 	HttpClient.HttpClient,
 	Effect.map(HttpClient.HttpClient, (client) =>
 		client.pipe(
 			HttpClient.mapRequest(HttpClientRequest.setHeader("user-agent", USER_AGENT)),
-			// Read the body inside the attempt; the response caches it for the client.
-			HttpClient.transformResponse(Effect.tap((response) => response.text)),
+			// Read the body inside the attempt; the response caches it for the client. A connection that breaks
+			// off here is as worth a retry as one that never opened.
+			HttpClient.transformResponse(
+				Effect.tap((response) =>
+					response.text.pipe(
+						Effect.mapError(
+							(cause) =>
+								new HttpClientError.HttpClientError({
+									reason: new HttpClientError.TransportError({ request: response.request, cause }),
+								}),
+						),
+					),
+				),
+			),
 			HttpClient.timeout(REQUEST_TIMEOUT),
 		),
 	),
@@ -87,18 +99,14 @@ const retries = Layer.merge(
 )
 
 /** Runs a call of a `@fundstats/clients` operation with the collector's timeout, retries and error. */
-export const request = <A, E extends { readonly message?: string | undefined }, R>(
-	source: string,
-	call: Effect.Effect<A, E, R>,
-) =>
+export const request = <A, E extends { readonly _tag: string }, R>(source: string, call: Effect.Effect<A, E, R>) =>
 	call.pipe(
 		Effect.provide(Layer.merge(boundedAttempts, retries)),
 		Effect.mapError((cause) => {
-			if (
-				HttpClientError.isHttpClientError(cause) &&
-				cause.reason._tag === "TransportError" &&
-				Cause.isTimeoutError(cause.reason.cause)
-			) {
+			// The upstream wrote the other errors' messages and could repeat a key in one, so only their name is kept.
+			if (!HttpClientError.isHttpClientError(cause))
+				return new SourceError({ source, reason: "http", message: `Upstream request failed: ${cause._tag}` })
+			if (cause.reason._tag === "TransportError" && Cause.isTimeoutError(cause.reason.cause)) {
 				return new SourceError({
 					source,
 					reason: "timeout",
@@ -106,6 +114,6 @@ export const request = <A, E extends { readonly message?: string | undefined }, 
 					cause,
 				})
 			}
-			return new SourceError({ source, reason: "http", message: cause.message ?? String(cause), cause })
+			return new SourceError({ source, reason: "http", message: cause.message, cause })
 		}),
 	)
