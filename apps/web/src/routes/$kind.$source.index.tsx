@@ -104,18 +104,18 @@ function SourceTablePage() {
 							total={results.sorted.length}
 						/>
 						<div className="summary">
+							{view.pro ? (
+								<Choice
+									label={l.summarize}
+									items={results.numeric.filter((c) => c.format === "percent")}
+									value={view.period}
+									change={changePeriod}
+								/>
+							) : (
+								totals && <span>{period.header}</span>
+							)}
 							{totals && (
 								<>
-									{view.pro ? (
-										<Choice
-											label={l.summarize}
-											items={results.numeric.filter((c) => c.format === "percent")}
-											value={view.period}
-											change={changePeriod}
-										/>
-									) : (
-										<span>{period.header}</span>
-									)}
 									<span>
 										{l.median} <strong>{formatPercent(totals.median)}</strong>
 									</span>
