@@ -164,6 +164,7 @@ export function Shortlist({ config, view, stages, update }: Controls & { stages:
 	const [drag, setDrag] = useState<number | null>(null)
 	const [over, setOver] = useState<number | null>(null)
 	const dragged = useRef(false)
+	const start = useRef({ x: 0, y: 0 })
 	function commit(next: Step[]) {
 		update({
 			steps: next,
@@ -182,7 +183,7 @@ export function Shortlist({ config, view, stages, update }: Controls & { stages:
 		commit(next)
 	}
 	function choose(index: number, kind: Kind, column: string) {
-		const c = config.columns.find((x) => x.id === (column === "period" ? view.period : column))!
+		const c = config.columns.find((x) => x.id === column)!
 		const value = isCount(kind)
 			? 5
 			: c.format === "cap"
@@ -236,7 +237,7 @@ export function Shortlist({ config, view, stages, update }: Controls & { stages:
 						column={current}
 						choose={(kind) => {
 							adding.current = true
-							choose(steps.length, kind, "period")
+							choose(steps.length, kind, view.period)
 						}}
 					/>
 				</Popup>
@@ -269,13 +270,14 @@ export function Shortlist({ config, view, stages, update }: Controls & { stages:
 													if (e.button) return
 													e.currentTarget.setPointerCapture(e.pointerId)
 													dragged.current = false
+													start.current = { x: e.clientX, y: e.clientY }
 													setDrag(i)
 												}}
 												onPointerMove={(e) => {
 													if (drag === null) return
-													const to = stepAt(e)
-													if (to !== null && to !== i) dragged.current = true
-													setOver(to)
+													if (Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) > 5)
+														dragged.current = true
+													setOver(stepAt(e))
 												}}
 												onPointerUp={(e) => {
 													const to = stepAt(e)
@@ -332,22 +334,21 @@ export function Shortlist({ config, view, stages, update }: Controls & { stages:
 									}
 								>
 									<strong>{l.chooseColumn}</strong>
-									{[{ id: "period", header: l.selection + " · " + current.header }, ...config.columns].map((c) => (
-										<Popover.Close key={c.id} asChild>
+									{config.columns.map((next) => (
+										<Popover.Close key={next.id} asChild>
 											<button
 												type="button"
-												aria-pressed={step.column === c.id}
+												aria-pressed={step.column === next.id}
 												onClick={() => {
-													const next = c.id === "period" ? current : config.columns.find((k) => k.id === c.id)!
 													if (
 														(isSigned(next) === isSigned(column) && column.format === next.format) ||
 														isCount(step.kind)
 													)
-														change(i, { ...step, column: c.id })
-													else choose(i, step.kind === "move" && !isSigned(next) ? "above" : step.kind, c.id)
+														change(i, { ...step, column: next.id })
+													else choose(i, step.kind === "move" && !isSigned(next) ? "above" : step.kind, next.id)
 												}}
 											>
-												{c.header}
+												{next.header}
 											</button>
 										</Popover.Close>
 									))}
@@ -380,7 +381,12 @@ export function Shortlist({ config, view, stages, update }: Controls & { stages:
 					)
 				})}
 				{unused.slice(0, Math.max(0, 3 - steps.length)).map((kind) => (
-					<button type="button" className="suggestion" key={kind} onClick={() => choose(steps.length, kind, "period")}>
+					<button
+						type="button"
+						className="suggestion"
+						key={kind}
+						onClick={() => choose(steps.length, kind, view.period)}
+					>
 						<Plus />
 						<strong>{group(kind)}</strong>
 						<span>{l.suggestions[kind]}</span>

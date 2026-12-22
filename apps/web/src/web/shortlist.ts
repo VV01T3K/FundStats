@@ -2,7 +2,7 @@ import type { SnapshotRow } from "@fundstats/shared/api"
 
 import { distribution, evaluate } from "./analysis.ts"
 import { roundedChange } from "./format.ts"
-import { isCount, target, type ResolvedView } from "./search.ts"
+import { isCount, type ResolvedView } from "./search.ts"
 import { isSigned, type TableConfig } from "./tables/types.ts"
 
 export function shortlist(config: TableConfig, view: ResolvedView, input: SnapshotRow[]) {
@@ -12,7 +12,7 @@ export function shortlist(config: TableConfig, view: ResolvedView, input: Snapsh
 	let boundary = -1
 	const occurrences = new Map<string, number>()
 	const stages = view.transforms.steps.map((step, index) => {
-		const column = config.columns.find((c) => c.id === target(step, view.period))!
+		const column = config.columns.find((c) => c.id === step.column)!
 		const signed = isSigned(column)
 		const before = rows.length
 		const stats = distribution(rows, column)

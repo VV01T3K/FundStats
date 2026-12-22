@@ -14,6 +14,7 @@ import { sourceParams } from "../sources.ts"
 import { ActiveFilters } from "./ActiveFilters.tsx"
 import { Choice, type Controls, FacetPicker, MarketFloor, Segments } from "./Controls.tsx"
 import { Shortlist, Slider } from "./Shortlist.tsx"
+import { Tip } from "./Tip.tsx"
 
 function SearchField({ view, update, config }: Controls) {
 	const input = useRef<HTMLInputElement>(null)
@@ -86,21 +87,6 @@ function SearchField({ view, update, config }: Controls) {
 				</div>
 			) : null}
 		</div>
-	)
-}
-
-export function PeriodPicker({
-	config,
-	view,
-	changePeriod,
-}: Pick<Controls, "config" | "view"> & { changePeriod: (id: string) => void }) {
-	return (
-		<Choice
-			label={l.period}
-			items={config.columns.filter((c) => c.format === "percent")}
-			value={view.period}
-			change={changePeriod}
-		/>
 	)
 }
 
@@ -194,8 +180,14 @@ export function Toolbar({
 								<strong>
 									<CalendarDays />
 									{l.look}
+									<Tip title={l.look} text={l.lookHelp} />
 								</strong>
-								<PeriodPicker config={config} view={view} changePeriod={changePeriod} />
+								<Choice
+									label={l.look}
+									items={config.columns.filter((c) => c.format === "percent")}
+									value={view.period}
+									change={changePeriod}
+								/>
 							</div>
 							<div className="movement">
 								<div className="reading">

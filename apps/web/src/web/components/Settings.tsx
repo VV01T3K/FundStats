@@ -16,10 +16,7 @@ export function Settings({ reset, ...props }: Controls & { reset: () => void }) 
 	const { config, view, update } = props
 	const { preferred, save } = useMode()
 	const [tab, setTab] = useState("columns")
-	const options = [
-		{ id: "period", header: l.active },
-		...config.columns.filter((c) => c.id !== view.period && view.output.columns.includes(c.id)),
-	]
+	const options = config.columns.filter((c) => view.output.columns.includes(c.id))
 	return (
 		<Popover.Root>
 			<Popover.Trigger asChild>

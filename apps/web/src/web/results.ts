@@ -26,9 +26,7 @@ export function useResults(config: TableConfig, view: ResolvedView, input: reado
 	const all = fields(config)
 	const visible = view.output.columns.map((id) => all.find((c) => c.id === id)!)
 	const selected = visible.filter((c) => c.format !== "text")
-
-	const rankId = view.transforms.rank === "period" ? view.period : view.transforms.rank
-	const rank = selected.find((c) => c.id === rankId)
+	const rank = selected.find((c) => c.id === view.transforms.rank)
 
 	if (rank) {
 		const ranks = distribution(rows, rank).ranks

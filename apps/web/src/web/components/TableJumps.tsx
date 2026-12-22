@@ -11,9 +11,14 @@ export function TableJumps() {
 	const [previous, setPrevious] = useState<number>()
 	const [long, setLong] = useState(false)
 	useEffect(() => {
-		const observer = new ResizeObserver(() => setLong(distance() > window.innerHeight / 2))
+		const measure = () => setLong(distance() > window.innerHeight / 2)
+		const observer = new ResizeObserver(measure)
 		observer.observe(document.body)
-		return () => observer.disconnect()
+		window.addEventListener("resize", measure)
+		return () => {
+			observer.disconnect()
+			window.removeEventListener("resize", measure)
+		}
 	}, [])
 	function jump(bottom: boolean) {
 		const length = distance()

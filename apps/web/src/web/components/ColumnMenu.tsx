@@ -116,7 +116,15 @@ function Editor({ column: c, ...props }: Props) {
 			: c.format === "price" || c.format === "cap"
 				? SOURCES[view.source].currency
 				: ""
-	const [bounds, setBounds] = useState<Bounds>(filter.ranges?.[id] ?? {})
+	const saved = filter.ranges?.[id]
+	const [bounds, setBounds] = useState<Bounds>(saved ?? {})
+	// The saved range can also change outside this menu, for example in another tab.
+	const savedKey = saved?.min + "|" + saved?.max
+	const [seen, setSeen] = useState(savedKey)
+	if (seen !== savedKey) {
+		setSeen(savedKey)
+		setBounds(saved ?? {})
+	}
 	const invalid = bounds.min !== undefined && bounds.max !== undefined && bounds.min > bounds.max
 	const key = id === "asOf" ? "date" : id === "ticker" ? "symbol" : "q"
 	const active = activeFilters(props).filter((item) => item.id === id)
@@ -128,8 +136,8 @@ function Editor({ column: c, ...props }: Props) {
 	}
 	function clear() {
 		setBounds({})
-		if (id === "category" || id === "family" || id === "risk") update({ [id]: undefined })
-		else update(Object.assign({}, ...active.map((item) => item.clear)))
+		const facet = id === "category" || id === "family" || id === "risk"
+		update(Object.assign({}, ...active.map((item) => item.clear), facet && { [id]: undefined }))
 	}
 	return (
 		<>
