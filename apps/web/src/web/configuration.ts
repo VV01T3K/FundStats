@@ -2,6 +2,7 @@ import { isSourceId, SOURCE_IDS, type SourceId } from "@fundstats/shared/sources
 import * as Equal from "effect/Equal"
 
 import { validateTableSearch, type TableSearch } from "./search.ts"
+import { sourceOrder } from "./sources.ts"
 import { getTable } from "./tables/index.ts"
 import { fields, isSigned } from "./tables/types.ts"
 
@@ -100,8 +101,8 @@ export function parseViews(text: string): Views {
 }
 
 export function readConfiguration(raw: unknown): { config: Configuration; dropped: boolean } | undefined {
-	if (!record(raw) || raw.version !== 1 || typeof raw.source !== "string" || !isSourceId(raw.source)) return
-	const { source, mode, preferences } = raw
+	if (!record(raw) || raw.version !== 1 || typeof raw.source !== "string") return
+	const { mode, preferences } = raw
 	if ((mode !== "simple" && mode !== "pro") || !record(preferences)) return
 	const { dark, sidebar, learned, pro, drag } = preferences
 	if (
@@ -112,9 +113,13 @@ export function readConfiguration(raw: unknown): { config: Configuration; droppe
 		typeof drag !== "boolean"
 	)
 		return
-	if (!record(raw.views)) return
+	if (!record(raw.views) || !Object.hasOwn(raw.views, `${mode}.${raw.source}`)) return
+	for (const [key, view] of Object.entries(raw.views)) {
+		if (!record(view) || view.mode !== key.split(".", 1)[0]) return
+	}
+	// A retired source leaves old views behind; those are skipped like retired columns.
 	const views = readViews(raw.views)
-	if (!views[`${mode}.${source}`] || Object.keys(raw.views).length !== Object.keys(views).length) return
+	const source = isSourceId(raw.source) ? raw.source : sourceOrder[0]!
 	return {
 		config: { version: 1, source, mode, preferences: { dark, sidebar, learned, pro, drag }, views },
 		dropped: !Equal.equals(raw.views, views),
