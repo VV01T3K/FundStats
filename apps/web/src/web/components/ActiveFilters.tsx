@@ -59,7 +59,7 @@ export function ActiveFilters(props: Controls) {
 			))}
 			{items.length > 1 && (
 				<button type="button" className="link" onClick={() => props.update(clearColumnFilters)}>
-					{l.clear}
+					{l.clearColumns}
 				</button>
 			)}
 		</div>

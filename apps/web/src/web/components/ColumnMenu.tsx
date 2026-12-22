@@ -100,6 +100,8 @@ function Range({
 }
 
 type Props = Controls & { column: Field }
+/** The search box covers names and symbols, and the tabs cover categories, so those columns only sort. */
+const filterable = ({ id, format }: Field) => format !== "text" || id === "family" || id === "asOf"
 function sortLabels({ id, format }: Field) {
 	if (id === "asOf") return { asc: l.oldest, desc: l.newest }
 	return format === "text" ? { asc: l.alphabetic, desc: l.reverse } : { asc: l.ascending, desc: l.descending }
@@ -126,9 +128,7 @@ function Editor({ column: c, ...props }: Props) {
 		setBounds(saved ?? {})
 	}
 	const invalid = bounds.min !== undefined && bounds.max !== undefined && bounds.min > bounds.max
-	// The search box covers names and symbols, and the tabs cover categories, so those columns only sort.
 	const facet = id === "risk" || id === "family" ? id : undefined
-	const filters = numeric || facet || id === "asOf"
 	const active = activeFilters(props).filter((item) => item.id === id)
 	const names = sortLabels(c)
 	function applyRange(next: Bounds) {
@@ -178,7 +178,7 @@ function Editor({ column: c, ...props }: Props) {
 				)
 			)}
 			{invalid && <p role="alert">{l.invalidRange}</p>}
-			{filters && (
+			{filterable(c) && (
 				<div className="column-footer">
 					<button type="button" className="control" disabled={!active.length && !invalid} onClick={clear}>
 						{l.clearFilter}
@@ -195,7 +195,7 @@ export function ColumnMenu(props: Props) {
 	const filters = activeFilters(props).filter((item) => item.id === column.id).length
 	const sorted = sort.id === column.id
 	const Direction = sort.desc ? ArrowDown : ArrowUp
-	const label = l.menu + " · " + column.header + (filters ? " · " + l.filtered : "")
+	const label = (filterable(column) ? l.menu : l.sortMenu) + " · " + column.header + (filters ? " · " + l.filtered : "")
 	return (
 		<Popover.Root>
 			<Popover.Trigger asChild>
