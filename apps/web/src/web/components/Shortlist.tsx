@@ -1,10 +1,10 @@
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, GripVertical, Plus, X } from "lucide-react"
 import { Popover } from "radix-ui"
-import { type PointerEvent, useRef, useState } from "react"
+import { type PointerEvent, startTransition, useRef, useState } from "react"
 
 import { formatCap } from "../format.ts"
 import { labels as l } from "../labels.ts"
-import { canHighlight, isCount, isFilter, isRank, type Step } from "../search.ts"
+import { canHighlight, isCount, isFilter, isRank, type Step, type TableSearch } from "../search.ts"
 import { histogram, type shortlist } from "../shortlist.ts"
 import { isSigned, type NumericColumn } from "../tables/types.ts"
 import { type Controls, Popup } from "./Controls.tsx"
@@ -30,26 +30,55 @@ function pretty(n: number, stage: Stage) {
 	return !isCount(stage.step.kind) && !isSigned(stage.column) && Math.abs(n) >= 1000 ? formatCap(n) : String(n)
 }
 
+/** The value at a position between two stops, rounded to what the measure can show. */
+function between(points: number[], position: number, stage: Stage) {
+	const low = Math.floor(position)
+	if (low === position) return points[low]!
+	const n = points[low]! + (points[low + 1]! - points[low]!) * (position - low)
+	if (isCount(stage.step.kind) || stage.column.format === "risk" || stage.column.id === "marketRank")
+		return Math.round(n)
+	return isSigned(stage.column) ? Math.round(n * 10) / 10 : Number(n.toPrecision(3))
+}
+
 export function Slider({
 	stage,
 	stops,
 	change,
+	preview,
 	simple = false,
 }: {
 	stage: Stage
 	stops: readonly number[]
 	change: (n: number) => void
+	/** Shows a value without saving it. Undefined goes back to the saved one. */
+	preview: (n: number | undefined) => void
 	simple?: boolean
 }) {
 	const { column, step } = stage
-	const points = stopsFor(column, step.kind, stops)
+	// The stops stay as they were when the drag began, while the value moves between them.
+	const [drag, setDrag] = useState<{ points: number[]; position: number }>()
 	const value = step.value
-	if (!points.includes(value)) points.push(value)
-	points.sort((a, b) => a - b)
-	const index = points.indexOf(value)
+	const points = drag?.points ?? [...new Set([...stopsFor(column, step.kind, stops), value])].sort((a, b) => a - b)
+	const position = drag?.position ?? points.indexOf(value)
+	const nearest = points[Math.round(position)]!
 	const bins = simple || isCount(step.kind) ? [] : histogram(stage, points)
 	const peak = Math.max(1, ...bins.map((bin) => bin.total))
 	const label = (n: number) => (step.kind === "move" && n === 0 ? l.off : pretty(n, stage))
+	function grab(input: HTMLInputElement) {
+		const saved = points.indexOf(value)
+		setDrag({ points, position: saved })
+		const end = new AbortController()
+		function release(event: Event) {
+			end.abort()
+			setDrag(undefined)
+			const stop = Math.round(input.valueAsNumber)
+			if (event.type === "pointercancel" || stop === saved) preview(undefined)
+			else change(points[stop]!)
+		}
+		// The pointer can be released anywhere on the page.
+		window.addEventListener("pointerup", release, { signal: end.signal })
+		window.addEventListener("pointercancel", release, { signal: end.signal })
+	}
 	return (
 		<div className="threshold">
 			{bins.length > 0 && (
@@ -62,7 +91,7 @@ export function Slider({
 			<div className="track">
 				<div aria-hidden="true" className="ticks">
 					{points.map((n) => (
-						<i key={n} data-lit={n <= value} />
+						<i key={n} data-lit={points.indexOf(n) <= position} />
 					))}
 				</div>
 				<input
@@ -71,14 +100,24 @@ export function Slider({
 					max={points.length - 1}
 					aria-label={simple ? l.moves : names[step.kind] + " · " + column.header}
 					aria-valuetext={label(value) + (step.kind === "move" && !value ? "" : unit(stage))}
-					value={index}
-					style={{ backgroundSize: (index / (points.length - 1)) * 100 + "% 4px, 100% 4px" }}
-					onChange={(e) => change(points[e.target.valueAsNumber]!)}
+					// Smooth under the pointer, one stop at a time from the keyboard.
+					step={drag ? "any" : 1}
+					value={position}
+					style={{ backgroundSize: (position / (points.length - 1)) * 100 + "% 4px, 100% 4px" }}
+					onPointerDown={(e) => {
+						if (!e.button) grab(e.currentTarget)
+					}}
+					onChange={(e) => {
+						const next = e.target.valueAsNumber
+						if (!drag) return change(points[next]!)
+						setDrag({ points, position: next })
+						startTransition(() => preview(between(points, next, stage)))
+					}}
 				/>
 			</div>
 			<div className="stops">
 				{points.map((n) => (
-					<button type="button" key={n} tabIndex={-1} aria-pressed={value === n} onClick={() => change(n)}>
+					<button type="button" key={n} tabIndex={-1} aria-pressed={nearest === n} onClick={() => change(n)}>
 						{label(n)}
 					</button>
 				))}
@@ -157,7 +196,13 @@ function Actions({ column, choose }: { column: NumericColumn; choose: (kind: Kin
 
 const suggestions = ["min", "first", "above"] as const
 
-export function Shortlist({ config, view, stages, update }: Controls & { stages: Stage[] }) {
+export function Shortlist({
+	config,
+	view,
+	stages,
+	update,
+	preview,
+}: Controls & { stages: Stage[]; preview: (patch?: TableSearch) => void }) {
 	const { steps } = view.transforms
 	const adding = useRef(false)
 	const latest = useRef<HTMLButtonElement>(null)
@@ -165,13 +210,12 @@ export function Shortlist({ config, view, stages, update }: Controls & { stages:
 	const [over, setOver] = useState<number | null>(null)
 	const dragged = useRef(false)
 	const start = useRef({ x: 0, y: 0 })
-	function commit(next: Step[]) {
-		update({
-			steps: next,
-			period: view.period,
-			only: next.some(canHighlight) ? view.transforms.only || undefined : undefined,
-		})
-	}
+	const patch = (next: Step[]): TableSearch => ({
+		steps: next,
+		period: view.period,
+		only: next.some(canHighlight) ? view.transforms.only || undefined : undefined,
+	})
+	const commit = (next: Step[]) => update(patch(next))
 	function move(from: number, to: number) {
 		const next = [...steps]
 		next.splice(to, 0, ...next.splice(from, 1))
@@ -374,7 +418,20 @@ export function Shortlist({ config, view, stages, update }: Controls & { stages:
 								{step.kind === "scale" ? (
 									<small className="scale-key">{l.help.scale}</small>
 								) : (
-									step.kind !== "off" && <Slider stage={stage} stops={config.stops} change={set} />
+									step.kind !== "off" && (
+										<Slider
+											stage={stage}
+											stops={config.stops}
+											change={set}
+											preview={(value) =>
+												preview(
+													value === undefined
+														? undefined
+														: patch(steps.map((s, k) => (k === i ? { ...step, value } : s))),
+												)
+											}
+										/>
+									)
 								)}
 							</div>
 						</div>

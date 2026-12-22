@@ -2,6 +2,7 @@ import { SOURCES } from "@fundstats/shared/sources"
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { Link2 } from "lucide-react"
+import { useState } from "react"
 
 import { distribution, valuationCutoff, summary } from "#/web/analysis.ts"
 import { latestQuery } from "#/web/api.ts"
@@ -31,7 +32,9 @@ function SourceTablePage() {
 	const navigate = Route.useNavigate()
 	const config = getTable(source)
 	const { search, mode, shared, edit, keep, personalQuery, snapshot, restore } = useDisplay(source, query)
-	const view = resolveView(config, search)
+	// A slider being dragged. It shows everywhere but isn't saved until it is released.
+	const [draft, preview] = useState<TableSearch>()
+	const view = resolveView(config, { ...search, ...draft })
 	const results = useResults(config, view, data.rows)
 	const period = results.numeric.find((c) => c.id === view.period)!
 	const { values } = distribution(results.sorted, period)
@@ -39,8 +42,9 @@ function SourceTablePage() {
 	const changePeriod = (id: string) => update(periodChange(view, id))
 	const replace = (next: TableSearch) => navigate({ search: next, replace: true, resetScroll: false })
 	function change(next: TableSearch) {
-		const draft = edit(next)
-		if (draft) replace(draft)
+		const link = edit(next)
+		if (link) replace(link)
+		preview(undefined)
 	}
 	function update(patch: TableSearch) {
 		change({ ...search, ...patch })
@@ -101,6 +105,7 @@ function SourceTablePage() {
 							stages={results.stages}
 							{...controls}
 							changePeriod={changePeriod}
+							preview={preview}
 							total={results.sorted.length}
 						/>
 						<div className="summary">

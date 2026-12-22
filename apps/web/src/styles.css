@@ -1243,9 +1243,18 @@ button[data-active="true"],
 	display: block;
 	height: 24px;
 	cursor: pointer;
+	touch-action: pan-y;
 }
 .threshold input:focus-visible {
-	border-radius: 6px;
+	outline: none;
+}
+.threshold input:focus-visible::-webkit-slider-thumb {
+	outline: 2px solid var(--primary);
+	outline-offset: 3px;
+}
+.threshold input:focus-visible::-moz-range-thumb {
+	outline: 2px solid var(--primary);
+	outline-offset: 3px;
 }
 .threshold input::-webkit-slider-thumb {
 	appearance: none;
