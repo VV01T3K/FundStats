@@ -1,5 +1,4 @@
 import { SOURCES } from "@fundstats/shared/sources"
-import { ArrowDown, ArrowUp } from "lucide"
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, Check, ChevronDown, Funnel } from "lucide-react"
 import { Popover, Slider } from "radix-ui"
 import { useState } from "react"
@@ -10,7 +9,7 @@ import type { Bounds } from "../search.ts"
 import { isSigned, type Field, type NumericColumn } from "../tables/types.ts"
 import { activeFilters } from "./ActiveFilters.tsx"
 import { type Controls, FacetList } from "./Controls.tsx"
-import { MorphIcon } from "./MorphIcon.tsx"
+import { MorphIcon, SortArrow } from "./MorphIcon.tsx"
 
 function Range({
 	column,
@@ -209,7 +208,7 @@ export function ColumnMenu(props: Props) {
 					data-sorted={sorted}
 					data-active={filters > 0}
 				>
-					{sorted && <MorphIcon icon={sort.desc ? ArrowDown : ArrowUp} />}
+					{sorted && <MorphIcon icon={sort.desc ? SortArrow.down : SortArrow.up} />}
 					{filters > 0 && <Funnel fill="currentColor" />}
 					{!sorted && !filters && <ChevronDown />}
 					{filters > 1 && <span className="count">{filters}</span>}
