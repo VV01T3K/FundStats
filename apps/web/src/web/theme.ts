@@ -30,32 +30,46 @@ const contrast = (a: string, b: string) => wcagContrast(a, b)
 const mix = (a: string, b: string, amount: number) => formatHex(interpolate([a, b])(amount))
 export const isDark = (canvas: string) => contrast(canvas, "#ffffff") > contrast(canvas, "#000000")
 
-/** Moves a colour towards white or black until text in it reads well on the surface. */
-function legible(color: string, surface: string) {
-	const end = isDark(surface) ? "#ffffff" : "#000000"
-	let result = color
-	for (let amount = 0.05; contrast(result, surface) < 4.5 && amount <= 1; amount += 0.05)
-		result = mix(color, end, amount)
-	return result
-}
+const readable = 4.5
 
 export function palette({ canvas, ink, accent, gain, loss }: Theme) {
-	const muted = mix(canvas, ink, 0.05)
-	const tint = mix(canvas, accent, isDark(canvas) ? 0.24 : 0.13)
-	const text = legible(ink, tint)
-	const primary = legible(accent, tint)
+	const dark = isDark(canvas)
+	const end = dark ? "#ffffff" : "#000000"
+	/** Tints the background, but no further than text can still be read on. */
+	function surface(color: string, amount: number) {
+		let share = amount
+		while (share > 0.01 && contrast(end, mix(canvas, color, share)) < readable) share -= 0.01
+		return mix(canvas, color, Math.max(0, share))
+	}
+	const muted = surface(ink, 0.05)
+	const tint = surface(accent, dark ? 0.24 : 0.13)
+	/** Moves a colour towards white or black until it reads well wherever it is used. */
+	function legible(color: string, surfaces = [canvas, muted, tint]) {
+		let result = color
+		for (let amount = 0.05; amount <= 1 && surfaces.some((on) => contrast(result, on) < readable); amount += 0.05)
+			result = mix(color, end, amount)
+		return surfaces.some((on) => contrast(result, on) < readable) ? end : result
+	}
+	const text = legible(ink)
+	const primary = legible(accent)
+	const amber = dark ? "#ffc866" : "#996206"
+	const marked = surface("#ffc866", dark ? 0.25 : 0.35)
 	return {
 		"--background": canvas,
 		"--foreground": text,
 		"--muted": muted,
-		"--muted-foreground": legible(mix(text, canvas, 0.28), muted),
+		"--muted-foreground": legible(mix(text, canvas, 0.28)),
 		"--border": mix(canvas, ink, 0.14),
 		"--input": mix(canvas, ink, 0.26),
 		"--primary": primary,
-		"--primary-foreground": legible(canvas, primary),
+		"--primary-foreground": canvas,
 		"--accent": tint,
-		"--gain": legible(gain, muted),
-		"--loss": legible(loss, muted),
+		// Never shown on the tint, so they keep more of their colour.
+		"--gain": legible(gain, [canvas, muted]),
+		"--loss": legible(loss, [canvas, muted]),
+		"--marker": legible(amber),
+		"--marked": marked,
+		"--ink-mark": legible(amber, [marked]),
 	} as CSSProperties
 }
 

@@ -732,7 +732,9 @@ td[data-field] span[data-highlighted] {
 	}
 }
 @media (prefers-reduced-motion: reduce) {
-	* {
+	*,
+	::before,
+	::after {
 		transition: none !important;
 		animation: none !important;
 	}

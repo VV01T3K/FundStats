@@ -124,7 +124,7 @@ export function readConfiguration(raw: unknown): { config: Configuration; droppe
 		typeof pro !== "boolean" ||
 		typeof drag !== "boolean" ||
 		!(custom === undefined || typeof custom === "boolean") ||
-		(preferences.theme !== undefined && !theme) ||
+		((custom || preferences.theme !== undefined) && !theme) ||
 		!(tabs === undefined || (Array.isArray(tabs) && tabs.every((tab) => typeof tab === "string")))
 	)
 		return

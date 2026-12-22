@@ -49,7 +49,7 @@ function mirror(views: Views, previous: Views) {
 }
 
 type Preferences = ReturnType<typeof read>
-export const ModeContext = createContext<readonly [Preferences, (next: Preferences) => void]>([
+export const ModeContext = createContext<readonly [Preferences, (changed: Partial<Preferences>) => void]>([
 	read(() => undefined),
 	() => {},
 ])
@@ -58,7 +58,9 @@ function subscribe(notify: () => void) {
 	return () => window.removeEventListener("storage", notify)
 }
 export function usePreferences(initial: Preferences) {
-	const [preferred, save] = useState(initial)
+	const [preferred, setPreferred] = useState(initial)
+	// Only what changed: a theme saves when its transition starts, and something else may have been saved by then.
+	const save = (changed: Partial<Preferences>) => setPreferred((current) => ({ ...current, ...changed }))
 	const raw = useSyncExternalStore(
 		subscribe,
 		() => localStorage.getItem(storageKey),
@@ -85,17 +87,17 @@ export function useMode() {
 		if (!hasViewSettings(query)) {
 			const pro = value === "pro"
 			setPref("pro", pro)
-			save({ ...preferred, pro })
+			save({ pro })
 		}
 		navigate({ to: ".", replace: true, resetScroll: false, search: { ...query, mode: value } })
 	}
 	function saveTabs(tabs: Tab[]) {
 		setTabs(tabs)
-		save({ ...preferred, tabs })
+		save({ tabs })
 	}
 	function saveLook(look: Look, theme: Theme | undefined) {
 		setLook(look, theme)
-		save({ ...preferred, look, theme })
+		save({ look, theme })
 	}
 	return { mode, preferred, save, changeMode, saveTabs, saveLook }
 }
@@ -107,7 +109,7 @@ export function useDisplay(source: SourceId, query: TableSearch) {
 	function persist(views: Views, changed: Partial<Omit<Preferences, "views">> = {}) {
 		localStorage.setItem(storageKey, JSON.stringify(views))
 		mirror(views, preferred.views)
-		save({ ...preferred, ...changed, views })
+		save({ ...changed, views })
 	}
 	function edit(next: TableSearch) {
 		const change = session.edit(next)

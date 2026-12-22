@@ -57,7 +57,7 @@ export function Settings({ reset, ...props }: SettingsProps) {
 									checked={preferred.drag}
 									onChange={(e) => {
 										setPref("drag", e.target.checked)
-										save({ ...preferred, drag: e.target.checked })
+										save({ drag: e.target.checked })
 									}}
 								/>
 								{l.dragHeaders}

@@ -30,9 +30,8 @@ export function ThemeSwitch() {
 		"aria-pressed": look === value,
 		"aria-label": l.themes[value],
 		title: l.themes[value],
-		onClick: (event: MouseEvent<HTMLElement>) => {
-			if (look !== value) ripple(event, () => saveLook(value, value === "custom" ? theme : preferred.theme))
-		},
+		onClick: (event: MouseEvent<HTMLElement>) =>
+			ripple(event, () => saveLook(value, value === "custom" ? theme : preferred.theme)),
 	})
 	return (
 		<div className="theme-switch" role="group" aria-label={l.theme} data-look={look}>

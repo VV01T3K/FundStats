@@ -9,19 +9,20 @@ const shades = (theme: Theme) => palette(theme) as Record<string, string>
 describe("custom themes", () => {
 	it("keeps text readable whatever is picked", () => {
 		const grey: Theme = { canvas: "#777777", ink: "#787878", accent: "#767676", gain: "#777777", loss: "#777777" }
-		for (const theme of [grey, base.light, base.dark, ...presets.map((preset) => preset.theme)]) {
+		const pale: Theme = { ...base.light, canvas: "#555555", accent: "#ffffff" }
+		for (const theme of [grey, pale, base.light, base.dark, ...presets.map((preset) => preset.theme)]) {
 			const p = shades(theme)
 			for (const [text, surface] of [
-				["--foreground", "--accent"],
-				["--foreground", "--background"],
-				["--muted-foreground", "--muted"],
-				["--primary", "--accent"],
-				["--primary", "--background"],
+				...["--foreground", "--muted-foreground", "--primary", "--marker"].flatMap((text) =>
+					["--background", "--muted", "--accent"].map((surface) => [text, surface] as const),
+				),
+				...["--gain", "--loss"].flatMap((text) =>
+					["--background", "--muted"].map((surface) => [text, surface] as const),
+				),
 				["--primary-foreground", "--primary"],
-				["--gain", "--background"],
-				["--loss", "--background"],
+				["--ink-mark", "--marked"],
 			] as const)
-				assert.isAtLeast(wcagContrast(p[text]!, p[surface]!), 4.45, `${text} on ${surface} for ${packTheme(theme)}`)
+				assert.isAtLeast(wcagContrast(p[text]!, p[surface]!), 4.5, `${text} on ${surface} for ${packTheme(theme)}`)
 		}
 	})
 	it("reads an Omarchy palette and keeps its own gains and losses when red and green are other hues", () => {
@@ -47,5 +48,6 @@ describe("custom themes", () => {
 		assert.deepStrictEqual(readConfiguration({ ...file, preferences: custom })?.config.preferences, custom)
 		assert.deepStrictEqual(readConfiguration({ ...file, preferences })?.config.preferences, preferences)
 		assert.isUndefined(readConfiguration({ ...file, preferences: { ...custom, theme: { canvas: "red" } } }))
+		assert.isUndefined(readConfiguration({ ...file, preferences: { ...preferences, custom: true } }))
 	})
 })
