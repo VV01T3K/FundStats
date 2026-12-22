@@ -17,7 +17,7 @@ import {
 } from "#/web/configuration.ts"
 import { csv } from "#/web/csv.ts"
 import { filterRows } from "#/web/filters.ts"
-import { formatPercent, isHighlighted, metricFormat } from "#/web/format.ts"
+import { formatCap, formatPercent, isHighlighted, metricFormat } from "#/web/format.ts"
 import { chartSeries, toPoints, coveredRanges, pickRange, rangeWindow, clip } from "#/web/history.ts"
 import { moveColumn } from "#/web/order.ts"
 import { periodChange, resolveView, type TableSearch, validateTableSearch } from "#/web/search.ts"
