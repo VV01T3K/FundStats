@@ -7,7 +7,7 @@ import { selected, type TableSearch } from "../search.ts"
 import type { Controls } from "./Controls.tsx"
 
 /** Filters set from a column. The category tabs and the search box show their own state. */
-export function activeFilters({ view, config }: Controls) {
+export function activeFilters({ view, config }: Pick<Controls, "view" | "config">) {
 	const filter = view.transforms.filter
 	const items: { id: string; name: string; value: string; clear: TableSearch }[] = []
 	for (const id of ["risk", "family"] as const) {

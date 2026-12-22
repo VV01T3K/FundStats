@@ -149,7 +149,7 @@ export function DataTable({ results, cutoff, onSortChange, reset, empty, ...prop
 	const end = offset + visible.length
 	const order = columns.find((c) => c.id === view.transforms.sort.id)
 	const body = useRowNavigation(view.pro)
-	const boundary = results.stages[results.boundary]
+	const { boundary } = results
 	const limit = sorted.length + results.outside.length
 	const { preferred } = useMode()
 	const places = new Map(results.overall.map((row, i) => [row, i + 1]))
@@ -235,15 +235,17 @@ export function DataTable({ results, cutoff, onSortChange, reset, empty, ...prop
 													<ScanLine />
 													<strong>{l.outside}</strong>
 													<span>
-														{l.next} {results.outside.length} {l.by} {boundary.column.header} · {l.outsideNote}
+														{l.next} {results.outside.length} {l.by} {results.stages[boundary.index]!.column.header} ·{" "}
+														{l.outsideNote}
 													</span>
 													<button
 														type="button"
 														onClick={() =>
 															props.update({
-																steps: view.transforms.steps.map((s, i) =>
-																	i === results.boundary ? { ...s, value: limit } : s,
-																),
+																steps: view.transforms.steps.with(boundary.index, {
+																	...boundary.step,
+																	value: limit,
+																}),
 															})
 														}
 													>

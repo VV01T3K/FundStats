@@ -97,11 +97,13 @@ export function Toolbar({
 	changePeriod,
 	preview,
 	stages,
+	sought,
 	...props
 }: Controls & {
 	changePeriod: (id: string) => void
 	preview: (patch?: TableSearch) => void
 	stages: Stage[]
+	sought: number | undefined
 }) {
 	const { config, view, update } = props
 	const { filter } = view.transforms
@@ -128,9 +130,9 @@ export function Toolbar({
 			</div>
 			<ActiveFilters {...props} />
 			{view.pro ? (
-				<Rules stages={stages} preview={preview} {...props} />
+				<Rules stages={stages} preview={preview} sought={sought} {...props} />
 			) : (
-				stage && (
+				stage?.step.kind === "move" && (
 					<>
 						<div className="quick">
 							<div className="look">
@@ -150,7 +152,8 @@ export function Toolbar({
 								<Threshold
 									bins={false}
 									stage={stage}
-									stops={config.stops}
+									values={[stage.step.value]}
+									points={config.stops}
 									label={
 										<strong>
 											<Highlighter />
@@ -162,8 +165,8 @@ export function Toolbar({
 									revision={JSON.stringify(view.transforms.steps)}
 									unlocked={unlocked}
 									unlock={unlock}
-									change={(n) => update(highlight(n))}
-									preview={(n) => preview(n === undefined ? undefined : highlight(n))}
+									change={([n]) => update(highlight(n!))}
+									preview={(values) => preview(values && highlight(values[0]!))}
 								/>
 							</div>
 						</div>

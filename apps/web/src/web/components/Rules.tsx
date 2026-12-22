@@ -1,27 +1,21 @@
 import { useSortable } from "@dnd-kit/react/sortable"
-import { ChevronDown, GripVertical, Plus, X } from "lucide-react"
+import { ChevronDown, GripVertical, X } from "lucide-react"
 import { Popover } from "radix-ui"
-import { type Ref, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 import { labels as l } from "../labels.ts"
-import type { Stage } from "../rules.ts"
-import { canHighlight, isCount, isFilter, isRank, type Step, type TableSearch } from "../search.ts"
+import { groups, makeStep, type Stage } from "../rules.ts"
+import { canHighlight, isCount, isRank, type Step, type TableSearch } from "../search.ts"
 import { isSigned } from "../tables/types.ts"
 import { type Controls, Popup } from "./Controls.tsx"
 import { Sortable } from "./Sortable.tsx"
-import { Threshold } from "./Threshold.tsx"
-import { Tip } from "./Tip.tsx"
+import { stopsFor, Threshold } from "./Threshold.tsx"
 
 type Kind = Step["kind"]
 
-const names = { ...l.rules, min: l.min, max: l.max, first: l.first, last: l.last }
-const groups = [
-	{ label: l.filterStep, kinds: ["min", "max"] },
-	{ label: l.rankStep, kinds: ["first", "last"] },
-	{ label: l.highlightStep, kinds: ["above", "move", "top", "bottom", "scale"] },
-] as const
-const groupOf = (kind: Kind) => groups[isFilter(kind) ? 0 : isRank(kind) ? 1 : 2]
-const effect = (kind: Kind) => (isFilter(kind) ? l.passed : isRank(kind) ? l.kept : l.marked)
+const names = { ...l.rules, range: l.within, first: l.first, last: l.last }
+const groupOf = (kind: Kind) => groups[kind === "range" ? 0 : isRank(kind) ? 1 : 2]
+const effect = (kind: Kind) => (kind === "range" ? l.passed : isRank(kind) ? l.kept : l.marked)
 
 interface Card {
 	id: number
@@ -34,7 +28,9 @@ interface CardProps {
 	index: number
 	steps: Step[]
 	config: Controls["config"]
-	focus: Ref<HTMLButtonElement> | undefined
+	/** The reader was sent here, so its measure takes the focus. */
+	sought: boolean
+	found: () => void
 	/** Swaps the rule for one of another kind or measure, with a value that suits it. */
 	choose: (kind: Kind, column: string) => void
 	set: (step: Step) => void
@@ -44,31 +40,73 @@ interface CardProps {
 	unlock: (open: boolean) => void
 }
 
-function RuleCard({ stage, index, steps, config, focus, choose, set, preview, remove, card, unlock }: CardProps) {
+function RuleCard({
+	stage,
+	index,
+	steps,
+	config,
+	sought,
+	found,
+	choose,
+	set,
+	preview,
+	remove,
+	card,
+	unlock,
+}: CardProps) {
 	const { step, column } = stage
-	const { ref, handleRef, isDragging } = useSortable({ id: card.id, index, disabled: steps.length < 2 })
+	const movable = steps.length > 1
+	const { ref, handleRef, isDragging } = useSortable({ id: card.id, index, disabled: !movable })
+	const measure = useRef<HTMLButtonElement>(null)
+	useEffect(() => {
+		if (!sought) return
+		measure.current!.focus()
+		found()
+	}, [sought, found])
+	const points = stopsFor(column, step.kind, config.stops)
+	const { label } = groupOf(step.kind)
+	/** Tells one card's buttons from another's. */
+	const which = ` ${label} ${index + 1}`
+	const first = points[0]!
+	const last = points.at(-1)!
+	function withValues(values: number[]): Step {
+		const [low, high] = values as [number, number]
+		if (step.kind !== "range") return { ...step, value: low }
+		return {
+			kind: "range",
+			column: step.column,
+			...(low !== first && { min: low }),
+			...(high !== last && { max: high }),
+		}
+	}
 	const note = `${stage.count} ${l.of} ${stage.before} ${effect(step.kind)}`
 	return (
-		<li className="rule" ref={ref} data-mark={!isFilter(step.kind) && !isRank(step.kind)} data-dragging={isDragging}>
+		// dnd-kit describes what it can drag. On a lone card without a handle that would be the whole card, as disabled.
+		<li
+			className="rule"
+			ref={movable ? ref : undefined}
+			data-mark={step.kind !== "range" && !isRank(step.kind)}
+			data-dragging={isDragging}
+		>
 			<div className="step">
 				<div className="step-head">
-					{steps.length > 1 && (
-						<button type="button" className="grip" ref={handleRef} aria-label={l.reorder + " " + (index + 1)}>
+					{movable && (
+						<button type="button" className="grip" ref={handleRef} aria-label={l.reorder + which} title={l.reorderHelp}>
 							<GripVertical />
 						</button>
 					)}
 					<Popup
-						label={l.ruleKind}
+						label={l.stepKind}
 						trigger={
 							<button type="button" className="step-kind">
-								{groupOf(step.kind).label}
+								{label}
 								<ChevronDown />
 							</button>
 						}
 					>
-						{groups.map(({ label, kinds }) => (
-							<div className="step-menu" key={label}>
-								<strong>{label}</strong>
+						{groups.map(({ label: group, kinds }) => (
+							<div className="step-menu" key={group}>
+								<strong>{group}</strong>
 								{kinds.map(
 									(kind) =>
 										(kind !== "move" || isSigned(column)) && (
@@ -89,7 +127,7 @@ function RuleCard({ stage, index, steps, config, focus, choose, set, preview, re
 					<Popup
 						label={l.chooseColumn}
 						trigger={
-							<button type="button" className="step-column" ref={focus}>
+							<button type="button" className="step-column" ref={measure}>
 								{column.header}
 								<ChevronDown />
 							</button>
@@ -127,18 +165,19 @@ function RuleCard({ stage, index, steps, config, focus, choose, set, preview, re
 						key={step.kind + step.column}
 						bins
 						stage={stage}
-						stops={config.stops}
-						label={<span>{names[step.kind]}</span>}
-						name={names[step.kind] + " · " + column.header}
+						values={step.kind === "range" ? [step.min ?? first, step.max ?? last] : [step.value]}
+						points={points}
+						label={step.kind !== "range" && <span>{names[step.kind]}</span>}
+						name={(step.kind === "range" ? label : names[step.kind]) + " · " + column.header}
 						note={note}
 						revision={JSON.stringify(steps)}
 						unlocked={card.unlocked}
 						unlock={unlock}
-						change={(value) => set({ ...step, value })}
-						preview={(value) => preview(value === undefined ? undefined : { ...step, value })}
+						change={(values) => set(withValues(values))}
+						preview={(values) => preview(values && withValues(values))}
 					/>
 				)}
-				<button type="button" className="step-remove" aria-label={l.remove + " " + (index + 1)} onClick={remove}>
+				<button type="button" className="step-remove" aria-label={l.remove + which} onClick={remove}>
 					<X />
 				</button>
 			</div>
@@ -155,20 +194,16 @@ export function Rules({
 	stages,
 	update,
 	preview,
-}: Controls & { stages: Stage[]; preview: (patch?: TableSearch) => void }) {
+	sought,
+	seek,
+}: Controls & { stages: Stage[]; preview: (patch?: TableSearch) => void; sought: number | undefined }) {
 	const { steps } = view.transforms
-	const added = useRef(false)
 	// A view holds only the values, so two alike rules are told apart here. Every edit that moves a rule moves its card.
 	const [known, setCards] = useState<Card[]>([])
 	const unused = Math.max(-1, ...known.map((card) => card.id)) + 1
 	const cards = steps.map((_, i) => known[i] ?? { id: unused + i, unlocked: false })
 	const unlock = (index: number, unlocked: boolean) => setCards(cards.with(index, { ...cards[index]!, unlocked }))
-	/** A rule just added gets the focus on its measure, the next thing to choose. */
-	function newest(button: HTMLButtonElement | null) {
-		if (!button || !added.current) return
-		added.current = false
-		button.focus()
-	}
+	const found = useCallback(() => seek(undefined), [seek])
 	const patch = (next: Step[]): TableSearch => ({
 		steps: next,
 		period: view.period,
@@ -176,43 +211,9 @@ export function Rules({
 	})
 	const commit = (next: Step[]) => update(patch(next))
 	const replaced = (index: number, step: Step) => steps.map((current, i) => (i === index ? step : current))
-	function make(kind: Kind, column: string): Step {
-		const { format } = config.columns.find((c) => c.id === column)!
-		const value = isCount(kind)
-			? 5
-			: format === "cap"
-				? 1e8
-				: format === "risk"
-					? 3
-					: isFilter(kind)
-						? 10
-						: config.defaultThreshold
-		return { kind, column, value }
-	}
 	return (
 		<div className="rules">
-			<div className="rules-title">
-				<h2>{l.rulesTitle}</h2>
-				<Tip title={l.rulesTitle} text={l.rulesHelp} />
-				<div role="group" aria-label={l.add}>
-					{groups.map(({ label, kinds }) => (
-						<button
-							type="button"
-							className="control"
-							key={label}
-							aria-label={l.add + " · " + label}
-							onClick={() => {
-								added.current = true
-								commit([...steps, make(kinds[0], view.period)])
-							}}
-						>
-							<Plus />
-							{label}
-						</button>
-					))}
-				</div>
-			</div>
-			{stages.length > 0 && (
+			{stages.length > 0 ? (
 				<Sortable
 					from="handle"
 					move={(from, to) => {
@@ -228,10 +229,11 @@ export function Rules({
 								index={i}
 								steps={steps}
 								config={config}
-								focus={i === stages.length - 1 ? newest : undefined}
+								sought={sought === i}
+								found={found}
 								choose={(kind, column) => {
 									unlock(i, false)
-									commit(replaced(i, make(kind, column)))
+									commit(replaced(i, makeStep(config, kind, column)))
 								}}
 								set={(step) => commit(replaced(i, step))}
 								preview={(step) => preview(step && patch(replaced(i, step)))}
@@ -245,6 +247,8 @@ export function Rules({
 						))}
 					</ol>
 				</Sortable>
+			) : (
+				<p className="no-steps">{l.noSteps}</p>
 			)}
 		</div>
 	)

@@ -31,6 +31,7 @@ export function ExportMenu({ getCsv, view, search, snapshot, restore }: Props) {
 	const [status, setStatus] = useState("")
 	const [pending, setPending] = useState<ReturnType<typeof readConfiguration>>()
 	function shareLink() {
+		const [step] = view.transforms.steps
 		const url = new URL(window.location.href)
 		url.search = defaultStringifySearch({
 			...search,
@@ -38,7 +39,7 @@ export function ExportMenu({ getCsv, view, search, snapshot, restore }: Props) {
 			period: view.period,
 			columns: view.output.columns.join(","),
 			steps: view.pro ? view.transforms.steps : search.steps,
-			threshold: view.pro ? undefined : view.transforms.steps[0]!.value,
+			threshold: !view.pro && step?.kind === "move" ? step.value : undefined,
 		})
 		return url.href
 	}

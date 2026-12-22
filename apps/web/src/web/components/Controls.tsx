@@ -13,6 +13,8 @@ export interface Controls {
 	view: ResolvedView
 	rows: readonly SnapshotRow[]
 	update: (patch: TableSearch) => void
+	/** Takes the reader to one of the cards above Pro's table. */
+	seek: (step: number | undefined) => void
 }
 
 export function Popup({
