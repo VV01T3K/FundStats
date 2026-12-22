@@ -45,6 +45,7 @@ export function Slider({
 	stops,
 	change,
 	preview,
+	revision,
 	simple = false,
 }: {
 	stage: Stage
@@ -52,11 +53,20 @@ export function Slider({
 	change: (n: number) => void
 	/** Shows a value without saving it. Undefined goes back to the saved one. */
 	preview: (n: number | undefined) => void
+	/** The saved controls. When they change during a drag, the drag is over. */
+	revision: string
 	simple?: boolean
 }) {
 	const { column, step } = stage
 	// The stops stay as they were when the drag began, while the value moves between them.
-	const [drag, setDrag] = useState<{ pointer: number; points: number[]; from: number; position: number }>()
+	const [held, setHeld] = useState<{
+		pointer: number
+		revision: string
+		points: number[]
+		from: number
+		position: number
+	}>()
+	const drag = held?.revision === revision ? held : undefined
 	const value = step.value
 	const points = drag?.points ?? [...new Set([...stopsFor(column, step.kind, stops), value])].sort((a, b) => a - b)
 	const position = drag?.position ?? points.indexOf(value)
@@ -65,11 +75,11 @@ export function Slider({
 	const peak = Math.max(1, ...bins.map((bin) => bin.total))
 	const label = (n: number) => (step.kind === "move" && n === 0 ? l.off : pretty(n, stage))
 	useEffect(() => {
-		if (!drag) return
+		if (!held) return
 		function release(event: globalThis.PointerEvent) {
-			if (event.pointerId !== drag!.pointer) return
-			setDrag(undefined)
-			if (event.type === "pointercancel" || nearest === drag!.points[drag!.from]) preview(undefined)
+			if (event.pointerId !== held!.pointer) return
+			setHeld(undefined)
+			if (!drag || event.type === "pointercancel" || nearest === drag.points[drag.from]) preview(undefined)
 			else change(nearest)
 		}
 		// The pointer can be released anywhere on the page.
@@ -102,16 +112,17 @@ export function Slider({
 					aria-label={simple ? l.moves : names[step.kind] + " · " + column.header}
 					aria-valuetext={label(value) + (step.kind === "move" && !value ? "" : unit(stage))}
 					// Smooth under the pointer, one stop at a time from the keyboard.
-					step={drag ? "any" : 1}
+					step={held ? "any" : 1}
 					value={position}
 					style={{ backgroundSize: (position / (points.length - 1)) * 100 + "% 4px, 100% 4px" }}
 					onPointerDown={(e) => {
-						if (!e.button && !drag) setDrag({ pointer: e.pointerId, points, from: position, position })
+						if (!e.button && !held) setHeld({ pointer: e.pointerId, revision, points, from: position, position })
 					}}
 					onChange={(e) => {
 						const next = e.target.valueAsNumber
-						if (!drag) return change(points[next]!)
-						setDrag({ ...drag, position: next })
+						if (!held) return change(points[next]!)
+						if (!drag) return
+						setHeld({ ...drag, position: next })
 						startTransition(() => preview(between(points, next, stage)))
 					}}
 				/>
@@ -290,7 +301,8 @@ export function Shortlist({
 			{!steps.length && <p className="no-steps">{l.none}</p>}
 			<div className="strip" data-empty={!steps.length}>
 				{stages.map((stage, i) => {
-					const { step, column } = stage
+					const { column } = stage
+					const step = steps[i]!
 					const set = (value: number) => change(i, { ...step, value })
 					return (
 						<div
@@ -422,6 +434,7 @@ export function Shortlist({
 									step.kind !== "off" && (
 										<Slider
 											stage={stage}
+											revision={JSON.stringify(steps)}
 											stops={config.stops}
 											change={set}
 											preview={(value) =>

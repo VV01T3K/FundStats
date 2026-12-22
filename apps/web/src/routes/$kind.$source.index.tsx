@@ -34,14 +34,12 @@ function SourceTablePage() {
 	const { search, mode, shared, edit, keep, personalQuery, snapshot, restore } = useDisplay(source, query)
 	const view = resolveView(config, search)
 	// The value under a slider being dragged. Only the results use it; every edit starts from the saved view.
-	const [draft, preview] = useState<TableSearch>()
+	// It belongs to the view it was dragged in, so it lapses when that view changes.
 	const saved = JSON.stringify(search)
-	const [seen, setSeen] = useState(saved)
-	if (seen !== saved) {
-		setSeen(saved)
-		preview(undefined)
-	}
-	const results = useResults(config, draft ? resolveView(config, { ...search, ...draft }) : view, data.rows)
+	const [draft, setDraft] = useState<{ saved: string; patch: TableSearch }>()
+	const preview = (patch?: TableSearch) => setDraft(patch && { saved, patch })
+	const shown = draft?.saved === saved ? resolveView(config, { ...search, ...draft.patch }) : view
+	const results = useResults(config, shown, data.rows)
 	const period = results.numeric.find((c) => c.id === view.period)!
 	const { values } = distribution(results.sorted, period)
 	const totals = summary(values)

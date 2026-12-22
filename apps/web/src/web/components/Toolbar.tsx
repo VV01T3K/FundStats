@@ -179,6 +179,7 @@ export function Toolbar({
 									stage={stage}
 									stops={config.stops}
 									change={(n) => update(highlight(n))}
+									revision={JSON.stringify(view.transforms.steps)}
 									preview={(n) => preview(n === undefined ? undefined : highlight(n))}
 								/>
 							</div>
