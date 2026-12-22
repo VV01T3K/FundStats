@@ -34,12 +34,11 @@ export function arrange(config: TableConfig, selected: string[], order: string[]
 	return withLocks(custom, locks)
 }
 
-export function moveColumn(columns: string[], locks: Locks, from: string, to: string) {
+export function moveColumn<Id extends string>(columns: Id[], locks: Locks, from: string, to: string) {
 	const free = columns.filter((id) => !Object.hasOwn(locks, id))
-	const start = free.indexOf(from)
-	const end = free.indexOf(to)
+	const start = free.findIndex((id) => id === from)
+	const end = free.findIndex((id) => id === to)
 	if (start < 0 || end < 0 || start === end) return columns
-	free.splice(start, 1)
-	free.splice(end, 0, from)
+	free.splice(end, 0, ...free.splice(start, 1))
 	return columns.map((id) => (Object.hasOwn(locks, id) ? id : free.shift()!))
 }

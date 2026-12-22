@@ -1,3 +1,5 @@
+import { writeTabs, type Tab } from "./tabs.ts"
+
 const options = ["dark", "sidebar", "learned", "pro", "drag"] as const
 
 export const storageKey = "fundstats.views.v1"
@@ -13,8 +15,14 @@ const source=location.pathname.split("/")[2];
 if(!params.size&&source&&(!view||view.endsWith("=local"))&&localStorage.getItem("${storageKey}")?.includes('"'+mode+'.'+source+'"'))document.documentElement.classList.add("restoring-view");
 }`
 
+const save = (name: string, value: string) => {
+	document.cookie = `${name}=${value}; Max-Age=31536000; Path=/; SameSite=Lax`
+}
+
+export const setTabs = (tabs: readonly Tab[]) => save("tabs", writeTabs(tabs).join("."))
+
 export function setPref(key: (typeof options)[number], enabled?: boolean) {
 	const classes = document.documentElement.classList
 	classes.toggle(key, enabled ?? !classes.contains(key))
-	document.cookie = `prefs=${options.filter((k) => classes.contains(k)).join(".")}; Max-Age=31536000; Path=/; SameSite=Lax`
+	save("prefs", options.filter((k) => classes.contains(k)).join("."))
 }

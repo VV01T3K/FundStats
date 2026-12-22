@@ -22,6 +22,10 @@ function SearchField({ view, update, config }: Controls) {
 	const placeholder = view.pro ? l.searchAll : config.categories ? l.fundSearch : l.coinSearch
 	const q = view.transforms.filter.q ?? ""
 	const { data } = useQuery({ ...searchQuery(q), enabled: open && q.trim().length >= 2 && q.length <= 100 })
+	const { tabs } = useMode().preferred
+	const hits = data?.hits.filter(
+		(hit) => hit.source === view.source || tabs.some((tab) => tab.id === hit.source && tab.visible),
+	)
 	useEffect(() => {
 		const focus = (event: KeyboardEvent) => {
 			if (event.key === "/" && !event.metaKey && !event.ctrlKey && !(event.target instanceof HTMLInputElement)) {
@@ -69,9 +73,9 @@ function SearchField({ view, update, config }: Controls) {
 				}}
 			/>
 			{!q && <kbd>/</kbd>}
-			{open && q.trim() && data?.hits.length ? (
+			{open && q.trim() && hits?.length ? (
 				<div className="matches studio-pop">
-					{data.hits.map((hit) => (
+					{hits.map((hit) => (
 						<Link
 							key={hit.source + hit.externalId}
 							to="/$kind/$source/$externalId"

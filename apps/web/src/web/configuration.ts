@@ -12,7 +12,8 @@ export interface Configuration {
 	version: 1
 	source: SourceId
 	mode: Mode
-	preferences: { dark: boolean; sidebar: boolean; learned: boolean; pro: boolean; drag: boolean }
+	/** Files from before tabs could be changed have no `tabs`. */
+	preferences: { dark: boolean; sidebar: boolean; learned: boolean; pro: boolean; drag: boolean; tabs?: string[] }
 	views: Views
 }
 
@@ -104,13 +105,14 @@ export function readConfiguration(raw: unknown): { config: Configuration; droppe
 	if (!record(raw) || raw.version !== 1 || typeof raw.source !== "string") return
 	const { mode, preferences } = raw
 	if ((mode !== "simple" && mode !== "pro") || !record(preferences)) return
-	const { dark, sidebar, learned, pro, drag } = preferences
+	const { dark, sidebar, learned, pro, drag, tabs } = preferences
 	if (
 		typeof dark !== "boolean" ||
 		typeof sidebar !== "boolean" ||
 		typeof learned !== "boolean" ||
 		typeof pro !== "boolean" ||
-		typeof drag !== "boolean"
+		typeof drag !== "boolean" ||
+		!(tabs === undefined || (Array.isArray(tabs) && tabs.every((tab) => typeof tab === "string")))
 	)
 		return
 	if (!record(raw.views) || !Object.hasOwn(raw.views, `${mode}.${raw.source}`)) return
@@ -120,9 +122,16 @@ export function readConfiguration(raw: unknown): { config: Configuration; droppe
 	}
 	// A retired source leaves old views behind; those are skipped like retired columns.
 	const views = readViews(raw.views)
+	const known = tabs?.filter((tab: string) => isSourceId(tab.replace(/^-/, "")))
 	const source = isSourceId(raw.source) ? raw.source : sourceOrder[0]!
 	return {
-		config: { version: 1, source, mode, preferences: { dark, sidebar, learned, pro, drag }, views },
-		dropped: !Equal.equals(raw.views, views),
+		config: {
+			version: 1,
+			source,
+			mode,
+			preferences: { dark, sidebar, learned, pro, drag, ...(known && { tabs: known }) },
+			views,
+		},
+		dropped: !Equal.equals(raw.views, views) || known?.length !== tabs?.length,
 	}
 }

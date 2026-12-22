@@ -117,6 +117,9 @@ export const labels = {
 	retry: "The collector will try again on its next run.",
 
 	dismiss: "Dismiss tip",
+	editTabs: "Choose tabs",
+	tabsHint: "Tick the providers you use and drag them into order. Hidden ones also leave search suggestions.",
+	lastTab: "At least one tab stays visible",
 	sidebar: "Use sidebar",
 	tabs: "Use top tabs",
 	sources: "Data sources",

@@ -2,12 +2,20 @@ import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, GripVertical, LockKeyhol
 import { useEffect, useState, type DragEvent, type PointerEvent } from "react"
 
 import { labels as l } from "../labels.ts"
-import { moveColumn } from "../order.ts"
+import { moveColumn, type Locks } from "../order.ts"
 import { fields } from "../tables/types.ts"
 import type { Controls } from "./Controls.tsx"
 
-export function useReorder({ view, update }: Controls) {
-	const { order, locks } = view.output
+/** Dragging for a list of ids. Locked ids keep their place. */
+export function useReorder<Id extends string>({
+	order,
+	locks,
+	change,
+}: {
+	order: Id[]
+	locks: Locks
+	change: (order: Id[]) => void
+}) {
 	const [drag, setDrag] = useState<string>()
 	const [over, setOver] = useState<string>()
 	function finish() {
@@ -20,7 +28,7 @@ export function useReorder({ view, update }: Controls) {
 	}
 	function move(from: string, to: string) {
 		const next = moveColumn(order, locks, from, to)
-		if (next !== order) update({ order: next.join(",") })
+		if (next !== order) change(next)
 	}
 	function dragProps(id: string) {
 		if (Object.hasOwn(locks, id)) return { draggable: false }
@@ -71,6 +79,10 @@ export function useReorder({ view, update }: Controls) {
 	return { move, dragProps }
 }
 
+/** Dragging for the columns of a view. */
+export const useColumnOrder = ({ view, update }: Controls) =>
+	useReorder({ ...view.output, change: (order) => update({ order: order.join(",") }) })
+
 export function usePage<T>(items: readonly T[]) {
 	const [page, setPage] = useState(0)
 	const [size, setSize] = useState(5)
@@ -105,7 +117,7 @@ export function Order(props: Controls) {
 	const { config, view, update } = props
 	const { order, locks } = view.output
 	const { items, start, pager, setPage, size } = usePage(order)
-	const { move, dragProps } = useReorder(props)
+	const { move, dragProps } = useColumnOrder(props)
 	const all = fields(config)
 	const free = order.filter((id) => !Object.hasOwn(locks, id))
 	return (

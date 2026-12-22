@@ -15,7 +15,7 @@ import { sourceParams } from "../sources.ts"
 import { isSigned, type NumericColumn, type Field } from "../tables/types.ts"
 import { ColumnMenu } from "./ColumnMenu.tsx"
 import type { Controls } from "./Controls.tsx"
-import { useReorder } from "./Order.tsx"
+import { useColumnOrder } from "./Order.tsx"
 
 function display(row: SnapshotRow, c: NumericColumn, value: number | null) {
 	if (c.format === "risk") {
@@ -80,7 +80,7 @@ export function DataTable({ results, cutoff, onSortChange, ...props }: Props) {
 	const body = useRowNavigation(view.pro)
 	const boundary = results.stages[results.boundary]
 	const limit = sorted.length + results.outside.length
-	const { dragProps } = useReorder(props)
+	const { dragProps } = useColumnOrder(props)
 	const { preferred } = useMode()
 	const headers: Field[] = [
 		{ id: NAME_COLUMN, header: config.categories ? l.fund : l.coin, format: "text", value: (r) => r.name },
