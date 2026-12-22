@@ -39,6 +39,8 @@ export interface TableSearch {
 	rank?: string | undefined
 	only?: boolean | undefined
 	chart?: boolean | undefined
+	/** What the row numbers count. Without it, places in the list as shown. */
+	numbers?: "overall" | "off" | undefined
 }
 
 const text = (v: unknown) => (typeof v === "string" && v.length > 0 && v.length <= 128 ? v : undefined)
@@ -96,6 +98,7 @@ export function validateTableSearch(raw: Record<string, unknown>): TableSearch {
 	if (raw.dir === "asc" || raw.dir === "desc") out.dir = raw.dir
 	if (raw.only === true) out.only = true
 	if (raw.chart === true) out.chart = true
+	if (raw.numbers === "overall" || raw.numbers === "off") out.numbers = raw.numbers
 	const threshold = typeof raw.threshold === "number" ? raw.threshold : Number(text(raw.threshold))
 	if (threshold >= 0 && threshold <= 10000) out.threshold = threshold
 	if (Array.isArray(raw.steps)) out.steps = raw.steps.flatMap(parseStep)
@@ -116,7 +119,7 @@ export interface ResolvedView {
 		only: boolean
 		sort: { id: string; desc: boolean }
 	}
-	output: { columns: string[]; chart: boolean; order: string[]; locks: Locks }
+	output: { columns: string[]; chart: boolean; numbers: "list" | "overall" | "off"; order: string[]; locks: Locks }
 }
 
 /** Simple has one period behind the main column, sort, rank and highlight. In Pro it only picks what the summary shows. */
@@ -161,11 +164,13 @@ export function resolveView(config: TableConfig, search: TableSearch): ResolvedV
 			return column && (step.kind !== "move" || isSigned(column))
 		})
 	const cutoff = steps.findLast((step) => isRank(step.kind))
-	const leading = cutoff?.column ?? period
-	const base = config.categories ? (pro ? ["3m", "1y", "risk"] : ["1y"]) : ["price", "cap"]
+	const base = [period, ...(config.categories ? (pro ? ["3m", "1y", "risk"] : ["1y"]) : ["price", "cap"])]
 	const extra = search.columns?.split(",") ?? base
-	const required = [period, ...Object.keys(search.locks ?? {}).filter(valid), ...steps.map((step) => step.column)]
-	const columns = [...new Set([...required, ...extra.filter(valid)])]
+	const chosen = extra.filter(valid)
+	const required = steps.map((step) => step.column)
+	// A table needs at least one number to sort by.
+	const columns = [...new Set([...required, ...chosen])]
+	if (!columns.some((id) => config.columns.some((c) => c.id === id))) columns.push(period)
 	if (search.sort && valid(search.sort) && !search.columns && !columns.includes(search.sort)) columns.push(search.sort)
 	const ranked = search.rank && measure(search.rank)
 	const rank = ranked && columns.includes(ranked) && config.columns.some((c) => c.id === ranked) ? ranked : null
@@ -176,7 +181,10 @@ export function resolveView(config: TableConfig, search: TableSearch): ResolvedV
 	)
 	const displayed = rank ? [...columns, "rank"] : columns
 	const locks = Object.fromEntries(Object.entries(search.locks ?? {}).filter(([id]) => displayed.includes(id)))
-	const order = arrange(config, displayed, search.order?.split(",") ?? [], locks, pro)
+	const leading =
+		cutoff?.column ??
+		(columns.includes(period) ? period : columns.find((id) => config.columns.some((c) => c.id === id))!)
+	const order = arrange(config, displayed, search.order?.split(",") ?? [], locks, pro ? "mom" : period)
 	const sort =
 		search.sort && (search.sort === NAME_COLUMN || columns.includes(search.sort) || (search.sort === "rank" && rank))
 			? search.sort
@@ -202,6 +210,12 @@ export function resolveView(config: TableConfig, search: TableSearch): ResolvedV
 							: sort !== NAME_COLUMN,
 			},
 		},
-		output: { columns: order.filter((id) => id !== "rank"), order, locks, chart: search.chart ?? false },
+		output: {
+			columns: order.filter((id) => id !== "rank"),
+			order,
+			locks,
+			chart: search.chart ?? false,
+			numbers: search.numbers ?? "list",
+		},
 	}
 }

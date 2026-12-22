@@ -18,10 +18,11 @@ function withLocks(ids: string[], locks: Locks) {
 	return ids.map((_, i) => pinned.get(i) ?? free.shift()!)
 }
 
-export function arrange(config: TableConfig, selected: string[], order: string[], locks: Locks, pro: boolean) {
+/** `main` leads the default order: the return period in Simple, momentum in Pro. */
+export function arrange(config: TableConfig, selected: string[], order: string[], locks: Locks, main: string) {
 	const canonical = [
 		...new Set([
-			...(pro ? ["mom"] : []),
+			main,
 			...config.columns.filter((c) => c.format === "percent").map((c) => c.id),
 			"mom",
 			...fields(config).map((c) => c.id),

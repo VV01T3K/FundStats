@@ -24,6 +24,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 			{ name: "description", content: "Ranked returns of mBank investment funds and top cryptocurrencies." },
 		],
 		links: [
+			...["latin", "latin-ext"].map((set) => ({
+				rel: "preload",
+				as: "font",
+				type: "font/woff2",
+				href: `/fonts/dm-sans-${set}-wght-normal.woff2`,
+				crossOrigin: "anonymous" as const,
+			})),
 			{ rel: "stylesheet", href: appCss },
 			{ rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
 		],

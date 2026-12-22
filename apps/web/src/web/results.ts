@@ -11,8 +11,8 @@ import {
 import { distribution } from "./analysis.ts"
 import { filterRows, inRange } from "./filters.ts"
 import { labels as l } from "./labels.ts"
+import { applyRules } from "./rules.ts"
 import { NAME_COLUMN, type ResolvedView } from "./search.ts"
-import { shortlist } from "./shortlist.ts"
 import { fields, type NumericColumn, type TableConfig } from "./tables/types.ts"
 const features = tableFeatures({
 	rowSortingFeature,
@@ -37,14 +37,15 @@ export function useResults(config: TableConfig, view: ResolvedView, input: reado
 			description: l.help.rank,
 			value: (row) => {
 				const v = rank.value(row)
-				return v === null ? null : 100 * ranks.get(v)!
+				const place = v === null ? undefined : ranks.get(v)
+				return place === undefined ? null : 100 * place
 			},
 		}
 		const bounds = view.transforms.filter.ranges?.rank
 		if (bounds) rows = rows.filter((row) => inRange(percentile, row, bounds))
 		visible.splice(view.output.order.indexOf("rank"), 0, percentile)
 	}
-	const result = shortlist(config, view, rows)
+	const result = applyRules(config, view, rows)
 	const numeric = visible.filter((c) => c.format !== "text")
 	const columns: Column[] = [
 		{ id: NAME_COLUMN, accessorFn: (row) => row.name, sortFn: "alphanumeric" },
@@ -58,13 +59,17 @@ export function useResults(config: TableConfig, view: ResolvedView, input: reado
 	function highlight(c: NumericColumn, row: SnapshotRow) {
 		return result.marks.get(row)?.get(c.id) ?? false
 	}
-	const table = useTable({ features, columns, data: result.rows, state: { sorting: [view.transforms.sort] } })
+	// Every row is sorted, not only those kept, so a row also knows its place in the full list.
+	const table = useTable({ features, columns, data: input, state: { sorting: [view.transforms.sort] } })
+	const overall = table.getRowModel().rows.map((row) => row.original)
+	const kept = new Set(result.rows)
 	return {
 		...result,
 		filteredCount: rows.length,
 		visible,
 		numeric,
 		highlight,
-		sorted: table.getRowModel().rows.map((row) => row.original),
+		overall,
+		sorted: overall.filter((row) => kept.has(row)),
 	}
 }

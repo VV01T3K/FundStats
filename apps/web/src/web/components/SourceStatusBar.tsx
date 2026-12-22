@@ -1,4 +1,4 @@
-import type { SnapshotRow, SourceStatus } from "@fundstats/shared/api"
+import type { SourceStatus } from "@fundstats/shared/api"
 import { SOURCES } from "@fundstats/shared/sources"
 import { AlertTriangle } from "lucide-react"
 
@@ -9,13 +9,7 @@ import { formatDateTime } from "../format.ts"
 import { labels as l } from "../labels.ts"
 
 /** "Data as of" line, plus a visible warning when the source is stale or its last run failed. */
-export function SourceStatusBar({
-	status,
-	rows,
-}: {
-	readonly status: SourceStatus
-	readonly rows: ReadonlyArray<SnapshotRow>
-}) {
+export function SourceStatusBar({ status }: { readonly status: SourceStatus }) {
 	const info = SOURCES[status.id]
 	const updated = status.lastSuccess?.finishedAt ?? status.lastSuccess?.startedAt
 	const failed = status.lastRun?.status === "failed"
@@ -23,10 +17,7 @@ export function SourceStatusBar({
 	return (
 		<div className="space-y-3">
 			<div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-				<span>
-					{rows.length} {info.kind === "fund" ? l.funds : l.coins}
-				</span>
-				<span>· {updated ? l.updated + " " + formatDateTime(updated) : l.awaiting}</span>
+				<span>{updated ? l.updated + " " + formatDateTime(updated) : l.awaiting}</span>
 				<a href={info.homepage} target="_blank" rel="noreferrer" className="underline underline-offset-4">
 					{info.name} ({info.currency})
 				</a>

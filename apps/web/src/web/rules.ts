@@ -5,7 +5,7 @@ import { roundedChange } from "./format.ts"
 import { isCount, type ResolvedView } from "./search.ts"
 import { isSigned, type TableConfig } from "./tables/types.ts"
 
-export function shortlist(config: TableConfig, view: ResolvedView, input: SnapshotRow[]) {
+export function applyRules(config: TableConfig, view: ResolvedView, input: SnapshotRow[]) {
 	const marks = new Map<SnapshotRow, Map<string, number | true>>()
 	let rows = input
 	let outside: SnapshotRow[] = []
@@ -69,7 +69,9 @@ export function shortlist(config: TableConfig, view: ResolvedView, input: Snapsh
 	}
 }
 
-export function histogram(stage: ReturnType<typeof shortlist>["stages"][number], stops: number[]) {
+export type Stage = ReturnType<typeof applyRules>["stages"][number]
+
+export function histogram(stage: Stage, stops: readonly number[]) {
 	const { step, values } = stage
 	const count = (stops.length - 1) * 5
 	const bins = Array.from({ length: count }, (_, bin) => ({ bin, total: 0, matched: 0 }))
