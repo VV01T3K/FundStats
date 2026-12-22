@@ -38,6 +38,7 @@ and `TableActiveFilters.tsx`. Take the idea, not the exact behaviour.
 ## Scroll navigation
 
 - The buttons are a small vertical stack, pinned at the bottom right beside the table.
+- Customize joins that stack once its own button has scrolled out of view, so it is always reachable and never shown twice.
 - One click jumps to the top of the table, one click to the bottom.
 - A "go back" action returns to where the user last was before a jump. Example:
   1. Jump to the bottom.

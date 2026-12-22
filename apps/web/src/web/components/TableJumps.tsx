@@ -1,13 +1,21 @@
 import { ArrowDownToLine, ArrowUpToLine, Undo2 } from "lucide-react"
-import { useEffect, useState } from "react"
+import { type RefObject, useEffect, useState } from "react"
 
 import { labels as l } from "../labels.ts"
+import { Settings, type SettingsProps } from "./Settings.tsx"
 
 function distance() {
 	return document.documentElement.scrollHeight - window.innerHeight
 }
 
-export function TableJumps() {
+export function TableJumps({ actions, ...settings }: SettingsProps & { actions: RefObject<HTMLElement | null> }) {
+	const [away, setAway] = useState(false)
+	const [open, setOpen] = useState(false)
+	useEffect(() => {
+		const observer = new IntersectionObserver(([entry]) => setAway(!entry!.isIntersecting))
+		observer.observe(actions.current!)
+		return () => observer.disconnect()
+	}, [actions])
 	const [previous, setPrevious] = useState<number>()
 	const [long, setLong] = useState(false)
 	useEffect(() => {
@@ -28,7 +36,9 @@ export function TableJumps() {
 		window.scrollTo(0, top)
 	}
 
-	if (!long) return null
+	// Customize takes over once its own button has scrolled away, and stays while it is open.
+	const customize = away || open
+	if (!long && !customize) return null
 	return (
 		<div role="group" aria-label={l.jumps} className="table-jumps">
 			{previous !== undefined && (
@@ -44,6 +54,7 @@ export function TableJumps() {
 					<Undo2 />
 				</button>
 			)}
+			{customize && <Settings {...settings} pinned onOpenChange={setOpen} />}
 			<button type="button" aria-label={l.jumpTop} title={l.jumpTop} onClick={() => jump(false)}>
 				<ArrowUpToLine />
 			</button>

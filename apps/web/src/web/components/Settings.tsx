@@ -12,21 +12,37 @@ import { Order } from "./Order.tsx"
 import { Tip } from "./Tip.tsx"
 
 const tabs = ["columns", "order", "options"] as const
-export function Settings({ reset, ...props }: Controls & { reset: () => void }) {
+export interface SettingsProps extends Controls {
+	reset: () => void
+}
+
+/** `pinned` is the icon button in the scroll controls, which opens beside them. */
+export function Settings({
+	reset,
+	pinned = false,
+	onOpenChange,
+	...props
+}: SettingsProps & { pinned?: boolean; onOpenChange?: (open: boolean) => void }) {
 	const { config, view, update } = props
 	const { preferred, save } = useMode()
 	const [tab, setTab] = useState("columns")
 	const options = config.columns.filter((c) => view.output.columns.includes(c.id))
 	return (
-		<Popover.Root>
+		<Popover.Root onOpenChange={onOpenChange}>
 			<Popover.Trigger asChild>
-				<button type="button" className="control customize" aria-label={l.customize}>
+				<button
+					type="button"
+					className={pinned ? undefined : "control customize"}
+					aria-label={l.customize}
+					title={pinned ? l.customize : undefined}
+				>
 					<Settings2 />
-					<span>{l.customize}</span>
+					{!pinned && <span>{l.customize}</span>}
 				</button>
 			</Popover.Trigger>
 			<Popover.Portal>
 				<Popover.Content
+					side={pinned ? "left" : "bottom"}
 					align="end"
 					sideOffset={8}
 					collisionPadding={10}

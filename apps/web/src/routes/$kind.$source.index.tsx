@@ -2,7 +2,7 @@ import { SOURCES } from "@fundstats/shared/sources"
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { Link2 } from "lucide-react"
-import { useState } from "react"
+import { useRef, useState } from "react"
 
 import { distribution, valuationCutoff, summary } from "#/web/analysis.ts"
 import { latestQuery } from "#/web/api.ts"
@@ -60,6 +60,8 @@ function SourceTablePage() {
 			period: view.period,
 		})
 	const controls = { config, view, update, rows: data.rows }
+	const settings = { ...controls, reset: () => change({ mode }) }
+	const actions = useRef<HTMLDivElement>(null)
 	return (
 		<section className="studio" data-pro={view.pro}>
 			<div className="heading">
@@ -69,7 +71,7 @@ function SourceTablePage() {
 					</h1>
 					<SourceStatusBar status={data.source} rows={data.rows} />
 				</div>
-				<div className="actions">
+				<div className="actions" ref={actions}>
 					<ExportMenu
 						view={view}
 						search={search}
@@ -77,7 +79,7 @@ function SourceTablePage() {
 						restore={restore}
 						getCsv={() => csv(config, results.numeric, results.sorted)}
 					/>
-					<Settings key={source} {...controls} reset={() => change({ mode })} />
+					<Settings key={source} {...settings} />
 				</div>
 			</div>
 			{shared && (
@@ -162,7 +164,7 @@ function SourceTablePage() {
 					)}
 				</div>
 			</div>
-			<TableJumps key={source} />
+			<TableJumps key={source} {...settings} actions={actions} />
 		</section>
 	)
 }
