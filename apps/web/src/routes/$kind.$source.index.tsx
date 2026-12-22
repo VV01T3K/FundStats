@@ -2,6 +2,7 @@ import { SOURCES } from "@fundstats/shared/sources"
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { Link2 } from "lucide-react"
+import { useRef, useState } from "react"
 
 import { distribution, valuationCutoff, summary } from "#/web/analysis.ts"
 import { latestQuery } from "#/web/api.ts"
@@ -32,15 +33,23 @@ function SourceTablePage() {
 	const config = getTable(source)
 	const { search, mode, shared, edit, keep, personalQuery, snapshot, restore } = useDisplay(source, query)
 	const view = resolveView(config, search)
-	const results = useResults(config, view, data.rows)
+	// The value under a slider being dragged. Only the results use it; every edit starts from the saved view.
+	// It belongs to the view it was dragged in, so it lapses when that view changes.
+	const saved = JSON.stringify([source, search])
+	const [draft, setDraft] = useState<{ saved: string; patch: TableSearch }>()
+	if (draft && draft.saved !== saved) setDraft(undefined)
+	const preview = (patch?: TableSearch) => setDraft(patch && { saved, patch })
+	const shown = draft?.saved === saved ? resolveView(config, { ...search, ...draft.patch }) : view
+	const results = useResults(config, shown, data.rows)
 	const period = results.numeric.find((c) => c.id === view.period)!
 	const { values } = distribution(results.sorted, period)
 	const totals = summary(values)
 	const changePeriod = (id: string) => update(periodChange(view, id))
 	const replace = (next: TableSearch) => navigate({ search: next, replace: true, resetScroll: false })
 	function change(next: TableSearch) {
-		const draft = edit(next)
-		if (draft) replace(draft)
+		const link = edit(next)
+		if (link) replace(link)
+		preview(undefined)
 	}
 	function update(patch: TableSearch) {
 		change({ ...search, ...patch })
@@ -52,6 +61,8 @@ function SourceTablePage() {
 			period: view.period,
 		})
 	const controls = { config, view, update, rows: data.rows }
+	const settings = { ...controls, reset: () => change({ mode }) }
+	const actions = useRef<HTMLDivElement>(null)
 	return (
 		<section className="studio" data-pro={view.pro}>
 			<div className="heading">
@@ -61,7 +72,7 @@ function SourceTablePage() {
 					</h1>
 					<SourceStatusBar status={data.source} rows={data.rows} />
 				</div>
-				<div className="actions">
+				<div className="actions" ref={actions}>
 					<ExportMenu
 						view={view}
 						search={search}
@@ -69,7 +80,7 @@ function SourceTablePage() {
 						restore={restore}
 						getCsv={() => csv(config, results.numeric, results.sorted)}
 					/>
-					<Settings key={source} {...controls} reset={() => change({ mode })} />
+					<Settings key={source} {...settings} />
 				</div>
 			</div>
 			{shared && (
@@ -101,6 +112,7 @@ function SourceTablePage() {
 							stages={results.stages}
 							{...controls}
 							changePeriod={changePeriod}
+							preview={preview}
 							total={results.sorted.length}
 						/>
 						<div className="summary">
@@ -153,7 +165,7 @@ function SourceTablePage() {
 					)}
 				</div>
 			</div>
-			<TableJumps key={source} />
+			<TableJumps key={source} {...settings} actions={actions} />
 		</section>
 	)
 }
