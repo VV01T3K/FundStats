@@ -100,7 +100,7 @@ export function validateTableSearch(raw: Record<string, unknown>): TableSearch {
 	if (raw.chart === true) out.chart = true
 	if (raw.numbers === "overall" || raw.numbers === "off") out.numbers = raw.numbers
 	const threshold = typeof raw.threshold === "number" ? raw.threshold : Number(text(raw.threshold))
-	if (threshold >= 0 && threshold <= 10000) out.threshold = threshold
+	if (threshold >= 0 && Number.isFinite(threshold)) out.threshold = threshold
 	if (Array.isArray(raw.steps)) out.steps = raw.steps.flatMap(parseStep)
 	return out
 }

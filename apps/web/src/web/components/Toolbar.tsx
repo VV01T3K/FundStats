@@ -108,6 +108,7 @@ export function Toolbar({
 	const { changeMode } = useMode()
 	const categories = selected(filter.category)
 	const stage = stages[0]
+	const [unlocked, unlock] = useState(false)
 	const highlight = (threshold: number): TableSearch => ({
 		threshold,
 		only: threshold ? view.transforms.only || undefined : undefined,
@@ -159,6 +160,8 @@ export function Toolbar({
 									name={l.moves}
 									note={`${stage.count} ${l.of} ${stage.before} ${l.marked}`}
 									revision={JSON.stringify(view.transforms.steps)}
+									unlocked={unlocked}
+									unlock={unlock}
 									change={(n) => update(highlight(n))}
 									preview={(n) => preview(n === undefined ? undefined : highlight(n))}
 								/>

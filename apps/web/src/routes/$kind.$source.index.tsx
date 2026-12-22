@@ -41,7 +41,9 @@ function SourceTablePage() {
 	const preview = (patch?: TableSearch) => setDraft(patch && { saved, patch })
 	const shown = draft?.saved === saved ? resolveView(config, { ...search, ...draft.patch }) : view
 	const results = useResults(config, shown, data.rows)
-	const period = results.numeric.find((c) => c.id === view.period)!
+	// The summary may be about a period whose column is hidden.
+	const periods = config.columns.filter((c) => c.format === "percent")
+	const period = periods.find((c) => c.id === view.period)!
 	const { values } = distribution(results.sorted, period)
 	const totals = summary(values)
 	const changePeriod = (id: string) => update(periodChange(view, id))
@@ -107,15 +109,10 @@ function SourceTablePage() {
 			<div className="work">
 				<div className="sheet">
 					<div className="toolbar">
-						<Toolbar stages={results.stages} {...controls} changePeriod={changePeriod} preview={preview} />
+						<Toolbar key={source} stages={results.stages} {...controls} changePeriod={changePeriod} preview={preview} />
 						<div className="summary">
 							{view.pro ? (
-								<Choice
-									label={l.summarize}
-									items={results.numeric.filter((c) => c.format === "percent")}
-									value={view.period}
-									change={changePeriod}
-								/>
+								<Choice label={l.summarize} items={periods} value={view.period} change={changePeriod} />
 							) : (
 								totals && <span>{period.header}</span>
 							)}

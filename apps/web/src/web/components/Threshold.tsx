@@ -49,6 +49,8 @@ export function Threshold({
 	change,
 	preview,
 	revision,
+	unlocked,
+	unlock,
 }: {
 	stage: Stage
 	stops: readonly number[]
@@ -61,6 +63,9 @@ export function Threshold({
 	preview: (n: number | undefined) => void
 	/** The saved controls. When they change during a drag, the drag is over. */
 	revision: string
+	/** Open for exact values. A value between two stops is open either way. */
+	unlocked: boolean
+	unlock: (open: boolean) => void
 }) {
 	const { column, step } = stage
 	const points = stopsFor(column, step.kind, stops)
@@ -68,7 +73,6 @@ export function Threshold({
 	const pointer = useRef<number>(undefined)
 	const [held, setHeld] = useState<{ revision: string; from: number; position: number }>()
 	const drag = held?.revision === revision ? held : undefined
-	const [unlocked, setUnlocked] = useState(false)
 	const [used, setUsed] = useState(false)
 	const [typed, setTyped] = useState<string>()
 	const exact = unlocked || !points.includes(step.value)
@@ -120,7 +124,7 @@ export function Threshold({
 								max={isCount(step.kind) ? Number.MAX_SAFE_INTEGER : undefined}
 								step={isCount(step.kind) ? 1 : "any"}
 								value={typed ?? value}
-								onFocus={() => setUnlocked(true)}
+								onFocus={() => unlock(true)}
 								onBlur={() => setTyped(undefined)}
 								onChange={(e) => {
 									setTyped(e.target.value)
@@ -138,7 +142,7 @@ export function Threshold({
 						aria-label={l.exact + " · " + name}
 						title={exact ? l.snap : l.exact}
 						onClick={() => {
-							setUnlocked(!exact)
+							unlock(!exact)
 							const nearest = points[Math.round(position)]!
 							if (exact && nearest !== value) change(nearest)
 						}}
@@ -166,7 +170,7 @@ export function Threshold({
 						if (e.button || pointer.current !== undefined) return e.preventDefault()
 						pointer.current = e.pointerId
 						setUsed(true)
-						if (exact) setUnlocked(true)
+						if (exact) unlock(true)
 						setHeld({ revision, from: step.value, position })
 					}}
 					onValueChange={([next]) => slide(next!)}

@@ -1,7 +1,7 @@
 import { useSortable } from "@dnd-kit/react/sortable"
 import { ChevronDown, GripVertical, Plus, X } from "lucide-react"
 import { Popover } from "radix-ui"
-import { type Ref, useRef } from "react"
+import { type Ref, useRef, useState } from "react"
 
 import { labels as l } from "../labels.ts"
 import type { Stage } from "../rules.ts"
@@ -23,6 +23,12 @@ const groups = [
 const groupOf = (kind: Kind) => groups[isFilter(kind) ? 0 : isRank(kind) ? 1 : 2]
 const effect = (kind: Kind) => (isFilter(kind) ? l.passed : isRank(kind) ? l.kept : l.marked)
 
+interface Card {
+	id: number
+	/** Open for exact values. */
+	unlocked: boolean
+}
+
 interface CardProps {
 	stage: Stage
 	index: number
@@ -34,11 +40,13 @@ interface CardProps {
 	set: (step: Step) => void
 	preview: (step?: Step) => void
 	remove: () => void
+	card: Card
+	unlock: (open: boolean) => void
 }
 
-function RuleCard({ stage, index, steps, config, focus, choose, set, preview, remove }: CardProps) {
+function RuleCard({ stage, index, steps, config, focus, choose, set, preview, remove, card, unlock }: CardProps) {
 	const { step, column } = stage
-	const { ref, handleRef, isDragging } = useSortable({ id: stage.id, index, disabled: steps.length < 2 })
+	const { ref, handleRef, isDragging } = useSortable({ id: card.id, index, disabled: steps.length < 2 })
 	const note = `${stage.count} ${l.of} ${stage.before} ${effect(step.kind)}`
 	return (
 		<li className="rule" ref={ref} data-mark={!isFilter(step.kind) && !isRank(step.kind)} data-dragging={isDragging}>
@@ -124,6 +132,8 @@ function RuleCard({ stage, index, steps, config, focus, choose, set, preview, re
 						name={names[step.kind] + " · " + column.header}
 						note={note}
 						revision={JSON.stringify(steps)}
+						unlocked={card.unlocked}
+						unlock={unlock}
 						change={(value) => set({ ...step, value })}
 						preview={(value) => preview(value === undefined ? undefined : { ...step, value })}
 					/>
@@ -136,6 +146,9 @@ function RuleCard({ stage, index, steps, config, focus, choose, set, preview, re
 	)
 }
 
+const moved = <T,>(items: readonly T[], from: number, to: number) =>
+	items.toSpliced(from, 1).toSpliced(to, 0, items[from]!)
+
 export function Rules({
 	config,
 	view,
@@ -145,6 +158,11 @@ export function Rules({
 }: Controls & { stages: Stage[]; preview: (patch?: TableSearch) => void }) {
 	const { steps } = view.transforms
 	const added = useRef(false)
+	// A view holds only the values, so two alike rules are told apart here. Every edit that moves a rule moves its card.
+	const [known, setCards] = useState<Card[]>([])
+	const unused = Math.max(-1, ...known.map((card) => card.id)) + 1
+	const cards = steps.map((_, i) => known[i] ?? { id: unused + i, unlocked: false })
+	const unlock = (index: number, unlocked: boolean) => setCards(cards.with(index, { ...cards[index]!, unlocked }))
 	/** A rule just added gets the focus on its measure, the next thing to choose. */
 	function newest(button: HTMLButtonElement | null) {
 		if (!button || !added.current) return
@@ -198,24 +216,31 @@ export function Rules({
 				<Sortable
 					from="handle"
 					move={(from, to) => {
-						const next = [...steps]
-						next.splice(to, 0, ...next.splice(from, 1))
-						commit(next)
+						setCards(moved(cards, from, to))
+						commit(moved(steps, from, to))
 					}}
 				>
 					<ol className="rule-list" data-rows={stages.length > 3}>
 						{stages.map((stage, i) => (
 							<RuleCard
-								key={stage.id}
+								key={cards[i]!.id}
 								stage={stage}
 								index={i}
 								steps={steps}
 								config={config}
 								focus={i === stages.length - 1 ? newest : undefined}
-								choose={(kind, column) => commit(replaced(i, make(kind, column)))}
+								choose={(kind, column) => {
+									unlock(i, false)
+									commit(replaced(i, make(kind, column)))
+								}}
 								set={(step) => commit(replaced(i, step))}
 								preview={(step) => preview(step && patch(replaced(i, step)))}
-								remove={() => commit(steps.filter((_, k) => k !== i))}
+								remove={() => {
+									setCards(cards.toSpliced(i, 1))
+									commit(steps.toSpliced(i, 1))
+								}}
+								card={cards[i]!}
+								unlock={(value) => unlock(i, value)}
 							/>
 						))}
 					</ol>

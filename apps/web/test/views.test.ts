@@ -311,6 +311,13 @@ describe("table view search params", () => {
 		assert.isUndefined(readConfiguration({ ...file, views: {} }))
 		assert.isUndefined(readConfiguration({ ...file, version: 2 }))
 	})
+	it("keeps any exact threshold and lets Pro hide the summary period", () => {
+		assert.strictEqual(validateTableSearch({ threshold: 10001 }).threshold, 10001)
+		assert.isUndefined(validateTableSearch({ threshold: "Infinity" }).threshold)
+		const view = resolveView(TABLES.mbank, { mode: "pro", period: "1m", columns: "1y,risk", steps: [] })
+		assert.strictEqual(view.period, "1m")
+		assert.notInclude(view.output.columns, "1m")
+	})
 	it("falls back to the source defaults for missing or invalid values", () => {
 		const view = resolveView(TABLES.mbank, validateTableSearch({ sort: "nope", category: "x", threshold: "abc" }))
 		assert.strictEqual(view.period, "1m")

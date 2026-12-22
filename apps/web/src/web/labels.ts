@@ -55,6 +55,7 @@ export const labels = {
 	build: "Add rules in Pro",
 	periodColumn: "return period",
 	ruleColumn: "used by a rule",
+	lastColumn: "one number stays on",
 	kept: "kept",
 	passed: "pass",
 	marked: "marked",

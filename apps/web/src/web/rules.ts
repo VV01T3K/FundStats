@@ -10,7 +10,6 @@ export function applyRules(config: TableConfig, view: ResolvedView, input: Snaps
 	let rows = input
 	let outside: SnapshotRow[] = []
 	let boundary = -1
-	const occurrences = new Map<string, number>()
 	const stages = view.transforms.steps.map((step, index) => {
 		const column = config.columns.find((c) => c.id === step.column)!
 		const signed = isSigned(column)
@@ -47,11 +46,7 @@ export function applyRules(config: TableConfig, view: ResolvedView, input: Snaps
 				count++
 			}
 		}
-		const key = step.column + "-" + step.kind
-		const occurrence = occurrences.get(key) ?? 0
-		occurrences.set(key, occurrence + 1)
 		return {
-			id: key + "-" + occurrence,
 			step,
 			column,
 			before,

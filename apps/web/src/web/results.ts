@@ -51,7 +51,8 @@ export function useResults(config: TableConfig, view: ResolvedView, input: reado
 		{ id: NAME_COLUMN, accessorFn: (row) => row.name, sortFn: "alphanumeric" },
 		...visible.map((c): Column => ({
 			id: c.id,
-			accessorFn: (row) => c.value(row) ?? undefined,
+			// Percentiles only exist among the filtered rows. The values behind them order every row the same way.
+			accessorFn: (row) => (c.id === "rank" && rank ? rank : c).value(row) ?? undefined,
 			sortUndefined: "last",
 			sortDescFirst: c.format !== "text",
 		})),

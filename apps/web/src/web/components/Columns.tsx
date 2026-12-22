@@ -14,6 +14,7 @@ export function Columns({ config, view, update }: Controls) {
 		indicators: all.filter((c) => c.id === "mom" || c.id === "marketRank"),
 		info: all.filter((c) => c.format !== "percent" && c.id !== "mom" && c.id !== "marketRank"),
 	}
+	const numbers = config.columns.filter((c) => selected.includes(c.id))
 	const [group, setGroup] = useState<keyof typeof groups>("returns")
 	function toggle(id: string) {
 		const next = selected.includes(id) ? selected.filter((k) => k !== id) : [...selected, id]
@@ -33,13 +34,15 @@ export function Columns({ config, view, update }: Controls) {
 			/>
 			<div className="panel-list">
 				{groups[group].map((c) => {
-					// Simple is about one return period and a rule needs its values in sight, so those columns stay.
+					// Simple is about one return period and a rule needs its values in sight, so those columns stay. A table also needs a number.
 					const reason =
 						!view.pro && c.id === view.period
 							? l.periodColumn
 							: view.pro && view.transforms.steps.some((step) => step.column === c.id)
 								? l.ruleColumn
-								: undefined
+								: numbers.length === 1 && numbers[0]!.id === c.id
+									? l.lastColumn
+									: undefined
 					return (
 						<div key={c.id} className="check">
 							{reason ? (
