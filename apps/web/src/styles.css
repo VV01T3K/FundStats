@@ -411,9 +411,6 @@ table :is(th, td):first-child {
 	text-align: left;
 	width: 38%;
 }
-table td:first-child {
-	background: var(--background);
-}
 table :is(th, td):last-child:not(:only-child) {
 	width: 30px;
 	padding-left: 0;
@@ -422,8 +419,7 @@ table :is(th, td):last-child:not(:only-child) {
 table tbody tr:has(.instrument) {
 	position: relative;
 }
-table tbody tr:has(.instrument):hover,
-table tbody tr:hover td:first-child {
+table tbody tr:has(.instrument):hover {
 	background: var(--muted);
 }
 .instrument {
@@ -1299,7 +1295,7 @@ table thead {
 	top: 0;
 	z-index: 2;
 }
-[data-pro="true"] tr:focus-within td {
+[data-pro="true"] tbody tr:focus-within {
 	background: var(--muted);
 }
 table th:first-child:nth-last-child(4) {
@@ -1751,9 +1747,8 @@ td[data-field] span[data-highlighted] {
 [data-pro="true"] .name-line {
 	align-items: baseline;
 }
-table .cut td:first-child {
+table .cut td {
 	background: var(--muted);
-	position: static;
 	height: 44px;
 }
 .cut td > div {
@@ -1768,8 +1763,7 @@ table .cut td:first-child {
 	margin-left: auto;
 	min-height: 36px;
 }
-table tr.outside,
-table tr.outside td:first-child {
+table tr.outside {
 	background: color-mix(in srgb, var(--muted) 55%, var(--background));
 }
 @container (max-width:980px) {
