@@ -1,36 +1,13 @@
+import * as CoinPaprika from "@fundstats/clients/CoinPaprika"
 import { metrics } from "@fundstats/shared/metrics"
 import { SOURCES } from "@fundstats/shared/sources"
 import * as Effect from "effect/Effect"
-import { HttpClientRequest } from "effect/http"
-import * as Schema from "effect/Schema"
 
-import { defineSource, fetchJson } from "./Source.ts"
+import { defineSource, request } from "./Source.ts"
 
 const info = SOURCES.coinpaprika
 
 const TOP = 100
-
-const Change = Schema.optional(Schema.NullOr(Schema.Number))
-
-export const CoinPaprikaTicker = Schema.Struct({
-	id: Schema.String,
-	name: Schema.String,
-	symbol: Schema.String,
-	rank: Schema.Number,
-	last_updated: Schema.optional(Schema.NullOr(Schema.String)),
-	quotes: Schema.Struct({
-		PLN: Schema.Struct({
-			price: Schema.NullOr(Schema.Number),
-			market_cap: Schema.optional(Schema.NullOr(Schema.Number)),
-			percent_change_1h: Change,
-			percent_change_24h: Change,
-			percent_change_7d: Change,
-		}),
-	}),
-})
-type CoinPaprikaTicker = typeof CoinPaprikaTicker.Type
-
-export const CoinPaprikaPayload = Schema.Array(CoinPaprikaTicker)
 
 const inTop = (ticker: { readonly rank: number }) => ticker.rank > 0 && ticker.rank <= TOP
 
@@ -49,21 +26,14 @@ const trimTickers = (raw: unknown): unknown =>
 				.slice(0, TOP * 2)
 		: raw
 
-export const coinpaprika = defineSource<ReadonlyArray<CoinPaprikaTicker>>({
+export const coinpaprika = defineSource({
 	info,
-	// Keyless public API. It returns ~2000 coins ordered by rank; only the top
-	// 100 are kept, also in the stored raw payload.
-	fetch: fetchJson(
-		info.id,
-		HttpClientRequest.get("https://api.coinpaprika.com/v1/tickers").pipe(
-			HttpClientRequest.setUrlParams({ quotes: "PLN" }),
-			HttpClientRequest.acceptJson,
-		),
-	).pipe(Effect.map(trimTickers)),
-	payload: CoinPaprikaPayload,
+	// It returns ~2000 coins ordered by rank; only the top 100 are kept, also in the stored raw payload.
+	fetch: request(info.id, CoinPaprika.getTickers({ quotes: "PLN" })).pipe(Effect.map(trimTickers)),
+	payload: CoinPaprika.getTickers.output,
 	// The free tier's 30d and 1y changes have been placeholders (one value for
 	// every coin), so only 1h, 24h and 7d are stored.
-	normalize: (tickers: ReadonlyArray<CoinPaprikaTicker>) =>
+	normalize: (tickers) =>
 		tickers.filter(inTop).map((ticker) => ({
 			externalId: ticker.id,
 			name: ticker.name,

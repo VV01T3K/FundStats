@@ -1,15 +1,16 @@
 import { assert, describe, it } from "@effect/vitest"
+import { getListingsLatest, getWebListing } from "@fundstats/clients/CoinMarketCap"
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 
-import { CoinGeckoPayload, coingecko } from "#/sources/coingecko.ts"
-import { CmcProListings, CmcWebListing, normalizeCmc } from "#/sources/coinmarketcap.ts"
-import { CoinPaprikaPayload, coinpaprika } from "#/sources/coinpaprika.ts"
-import { MbankPayload, mbank } from "#/sources/mbank.ts"
+import { coingecko } from "#/sources/coingecko.ts"
+import { normalizeCmc } from "#/sources/coinmarketcap.ts"
+import { coinpaprika } from "#/sources/coinpaprika.ts"
+import { mbank } from "#/sources/mbank.ts"
 
 import { fixture } from "./fixtures.ts"
 
-const decodeMbank = Schema.decodeUnknownEffect(MbankPayload)
+const decodeMbank = Schema.decodeUnknownEffect(mbank.payload)
 
 /** The element at `index`; fails the test when it is missing. */
 const at = <A>(items: ReadonlyArray<A>, index: number): A => {
@@ -26,7 +27,7 @@ const decode = <S extends Schema.Top & Schema.Codec<S["Type"], S["Encoded"], nev
 describe("mbank normalize", () => {
 	it.effect("maps fund yields to fund metrics and keeps the valuation date", () =>
 		Effect.gen(function* () {
-			const rows = mbank.normalize(yield* decode(MbankPayload, "mbank-funds.json"))
+			const rows = mbank.normalize(yield* decode(mbank.payload, "mbank-funds.json"))
 			assert.strictEqual(rows.length, 8)
 			const first = at(rows, 0)
 			assert.strictEqual(first.category, "akcyjny")
@@ -61,7 +62,7 @@ describe("mbank normalize", () => {
 describe("coingecko normalize", () => {
 	it.effect("maps PLN changes and leaves out missing periods", () =>
 		Effect.gen(function* () {
-			const rows = coingecko.normalize(yield* decode(CoinGeckoPayload, "coingecko-markets.json"))
+			const rows = coingecko.normalize(yield* decode(coingecko.payload, "coingecko-markets.json"))
 			assert.strictEqual(rows.length, 5)
 			assert.strictEqual(at(rows, 0).externalId, "bitcoin")
 			assert.strictEqual(at(rows, 0).symbol, "BTC")
@@ -78,7 +79,7 @@ describe("coingecko normalize", () => {
 describe("coinpaprika normalize", () => {
 	it.effect("keeps the top 100 and only the real free-tier periods", () =>
 		Effect.gen(function* () {
-			const payload = yield* decode(CoinPaprikaPayload, "coinpaprika-tickers.json")
+			const payload = yield* decode(coinpaprika.payload, "coinpaprika-tickers.json")
 			assert.strictEqual(payload.length, 5)
 			const rows = coinpaprika.normalize(payload)
 			assert.strictEqual(rows.length, 4, "rank 101 is dropped")
@@ -91,7 +92,7 @@ describe("coinpaprika normalize", () => {
 describe("coinmarketcap normalize", () => {
 	it.effect("web endpoint: skips unranked sponsored rows and reads the USD quote", () =>
 		Effect.gen(function* () {
-			const body = yield* decode(CmcWebListing, "coinmarketcap-web-listing.json")
+			const body = yield* decode(getWebListing.output, "coinmarketcap-web-listing.json")
 			const rows = normalizeCmc({ api: "web", body })
 			assert.strictEqual(rows.length, 4)
 			assert.strictEqual(at(rows, 0).name, "Bitcoin")
@@ -103,7 +104,7 @@ describe("coinmarketcap normalize", () => {
 
 	it.effect("official API: same metric names as the web endpoint", () =>
 		Effect.gen(function* () {
-			const body = yield* decode(CmcProListings, "coinmarketcap-pro-listings.json")
+			const body = yield* decode(getListingsLatest.output, "coinmarketcap-pro-listings.json")
 			const rows = normalizeCmc({ api: "pro", body })
 			assert.strictEqual(rows.length, 2)
 			assert.strictEqual(at(rows, 0).externalId, "1")
