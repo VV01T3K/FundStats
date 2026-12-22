@@ -15,7 +15,7 @@ function read(cookie: (name: string) => string | undefined) {
 	const views: Views = { ...parseViews(cookie("fs-simple") ?? "{}"), ...parseViews(cookie("fs-pro") ?? "{}") }
 	const tabs = readTabs(cookie("tabs")?.split(".") ?? [])
 	const theme = unpackTheme(cookie("theme"))
-	const look: Look = theme && prefs.includes("custom") ? "custom" : prefs.includes("dark") ? "dark" : "light"
+	const look: Look = theme && prefs.includes("custom") ? "custom" : prefs.includes("light") ? "light" : "dark"
 	return { pro: prefs.includes("pro"), drag: prefs.includes("drag"), look, theme, tabs, views }
 }
 
@@ -126,7 +126,7 @@ export function useDisplay(source: SourceId, query: TableSearch) {
 			source,
 			mode,
 			preferences: {
-				dark: classes.contains("dark"),
+				dark: !classes.contains("light"),
 				custom: preferred.look === "custom",
 				...(preferred.theme && { theme: preferred.theme }),
 				sidebar: classes.contains("sidebar"),

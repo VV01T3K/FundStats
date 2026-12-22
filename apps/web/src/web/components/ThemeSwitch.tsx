@@ -23,7 +23,7 @@ function ripple({ currentTarget }: MouseEvent<HTMLElement>, change: () => void) 
 export function ThemeSwitch() {
 	const { preferred, saveLook } = useMode()
 	const { look } = preferred
-	const theme = preferred.theme ?? base[look === "dark" ? "dark" : "light"]
+	const theme = preferred.theme ?? base[look === "light" ? "light" : "dark"]
 	const icons = { light: <Sun />, dark: <Moon />, custom: <Palette /> }
 	const item = (value: Look) => ({
 		type: "button" as const,
