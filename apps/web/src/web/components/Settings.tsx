@@ -12,37 +12,22 @@ import { Order } from "./Order.tsx"
 import { Tip } from "./Tip.tsx"
 
 const tabs = ["columns", "order", "options"] as const
-export interface SettingsProps extends Controls {
+interface SettingsProps extends Controls {
 	reset: () => void
 }
 
-/** `pinned` is the icon button in the scroll controls, which opens beside them. */
-export function Settings({
-	reset,
-	pinned = false,
-	onOpenChange,
-	...props
-}: SettingsProps & { pinned?: boolean; onOpenChange?: (open: boolean) => void }) {
+export function Settings({ reset, ...props }: SettingsProps) {
 	const { config, view, update } = props
 	const { preferred, save } = useMode()
 	const [tab, setTab] = useState("columns")
 	const options = config.columns.filter((c) => view.output.columns.includes(c.id))
 	return (
-		<Popover.Root onOpenChange={onOpenChange}>
-			<Popover.Trigger asChild>
-				<button
-					type="button"
-					className={pinned ? undefined : "control customize"}
-					aria-label={l.customize}
-					title={pinned ? l.customize : undefined}
-				>
-					<Settings2 />
-					{!pinned && <span>{l.customize}</span>}
-				</button>
+		<Popover.Root>
+			<Popover.Trigger className="customize" aria-label={l.customize} title={l.customize}>
+				<Settings2 />
 			</Popover.Trigger>
 			<Popover.Portal>
 				<Popover.Content
-					side={pinned ? "left" : "bottom"}
 					align="end"
 					sideOffset={8}
 					collisionPadding={10}
@@ -64,9 +49,8 @@ export function Settings({
 					{tab === "columns" ? (
 						<Columns {...props} />
 					) : tab === "order" ? (
-						<Order {...props} />
-					) : (
-						<div className="workspace-options">
+						<>
+							<Order {...props} />
 							<label className="check">
 								<input
 									type="checkbox"
@@ -76,8 +60,11 @@ export function Settings({
 										save({ ...preferred, drag: e.target.checked })
 									}}
 								/>
-								{l.drag}
+								{l.dragHeaders}
 							</label>
+						</>
+					) : (
+						<div className="workspace-options">
 							<label className="check">
 								<input
 									type="checkbox"
@@ -95,6 +82,17 @@ export function Settings({
 								value={view.transforms.rank ?? ""}
 								items={[{ id: "", header: l.off }, ...options]}
 								change={(rank) => update({ rank: rank || undefined })}
+							/>
+							<div className="check">{l.numbers}</div>
+							<Choice
+								label={l.numbers}
+								value={view.output.numbers}
+								items={[
+									{ id: "list", header: l.numbersList },
+									{ id: "overall", header: l.numbersOverall },
+									{ id: "off", header: l.off },
+								]}
+								change={(id) => update({ numbers: id === "overall" || id === "off" ? id : undefined })}
 							/>
 						</div>
 					)}

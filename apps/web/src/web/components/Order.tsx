@@ -1,117 +1,12 @@
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, GripVertical, LockKeyhole, LockKeyholeOpen } from "lucide-react"
-import { useEffect, useState, type DragEvent, type PointerEvent } from "react"
+import { useSortable } from "@dnd-kit/react/sortable"
+import { ArrowDown, ArrowUp, GripVertical, LockKeyhole, LockKeyholeOpen } from "lucide-react"
+import type { ReactNode } from "react"
 
 import { labels as l } from "../labels.ts"
-import { moveColumn, type Locks } from "../order.ts"
+import { moveColumn } from "../order.ts"
 import { fields } from "../tables/types.ts"
 import type { Controls } from "./Controls.tsx"
-
-/** Dragging for a list of ids. Locked ids keep their place. */
-export function useReorder<Id extends string>({
-	order,
-	locks,
-	change,
-}: {
-	order: Id[]
-	locks: Locks
-	change: (order: Id[]) => void
-}) {
-	const [drag, setDrag] = useState<string>()
-	const [over, setOver] = useState<string>()
-	function finish() {
-		setDrag(undefined)
-		setOver(undefined)
-	}
-	function touchTarget(e: PointerEvent) {
-		return document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-order-id][draggable="true"]')
-			?.dataset.orderId
-	}
-	function move(from: string, to: string) {
-		const next = moveColumn(order, locks, from, to)
-		if (next !== order) change(next)
-	}
-	function dragProps(id: string) {
-		if (Object.hasOwn(locks, id)) return { draggable: false }
-		return {
-			draggable: true,
-			"data-order-id": id,
-			"data-over": (over === id && drag !== id) || undefined,
-			onPointerMove: (e: PointerEvent) => {
-				if (e.pointerType === "mouse" || !e.isPrimary || !e.buttons) return
-				// React also bubbles events here from the column menu, which opens in a portal.
-				if (!e.currentTarget.contains(e.target as Node)) return
-				const to = touchTarget(e)
-				if (to !== id) {
-					e.currentTarget.setPointerCapture(e.pointerId)
-					setDrag(id)
-				}
-				setOver(to)
-			},
-			onPointerUp: (e: PointerEvent) => {
-				if (e.pointerType === "mouse" || !e.isPrimary) return
-				const to = touchTarget(e)
-				if (to && drag) move(drag, to)
-				finish()
-			},
-			onPointerCancel: (e: PointerEvent) => {
-				if (e.pointerType !== "mouse") finish()
-			},
-			"data-moving": drag === id || undefined,
-			onDragStart: (e: DragEvent) => {
-				e.dataTransfer.effectAllowed = "move"
-				e.dataTransfer.setData("text/plain", id)
-				setDrag(id)
-			},
-			onDragOver: (e: DragEvent) => {
-				if (drag) {
-					e.preventDefault()
-					setOver(id)
-				}
-			},
-			onDrop: (e: DragEvent) => {
-				e.preventDefault()
-				if (drag) move(drag, id)
-				finish()
-			},
-			onDragEnd: finish,
-		}
-	}
-	return { move, dragProps }
-}
-
-/** Dragging for the columns of a view. */
-export const useColumnOrder = ({ view, update }: Controls) =>
-	useReorder({ ...view.output, change: (order) => update({ order: order.join(",") }) })
-
-export function usePage<T>(items: readonly T[]) {
-	const [page, setPage] = useState(0)
-	const [size, setSize] = useState(5)
-	useEffect(() => {
-		function resize() {
-			setSize(Math.max(1, Math.min(6, Math.floor((window.innerHeight - 306) / 51))))
-		}
-		resize()
-		window.addEventListener("resize", resize)
-		return () => window.removeEventListener("resize", resize)
-	}, [])
-	const pages = Math.ceil(items.length / size)
-	const current = Math.max(0, Math.min(page, pages - 1))
-	const start = current * size
-	const pager = pages > 1 && (
-		<div className="settings-pages">
-			<button type="button" aria-label={l.previous} disabled={!current} onClick={() => setPage(current - 1)}>
-				<ChevronLeft />
-			</button>
-			<span aria-live="polite">
-				{current + 1} {l.of} {pages}
-			</span>
-			<button type="button" aria-label={l.next} disabled={current === pages - 1} onClick={() => setPage(current + 1)}>
-				<ChevronRight />
-			</button>
-		</div>
-	)
-	return { items: items.slice(start, start + size), start, pager, setPage, size }
-}
+import { Sortable } from "./Sortable.tsx"
 
 /** Stays focusable at the end of the list, so moving a row there with the keyboard keeps the focus. */
 export function MoveButton<Id extends string>({
@@ -138,50 +33,75 @@ export function MoveButton<Id extends string>({
 	)
 }
 
+/** A row of a `Sortable` list. The grip is its keyboard handle; a pointer can drag the whole row. */
+export function OrderRow({
+	id,
+	index,
+	name,
+	locked = false,
+	children,
+}: {
+	id: string
+	index: number
+	name: string
+	locked?: boolean
+	children: ReactNode
+}) {
+	const { ref, handleRef, isDragging } = useSortable({ id, index, disabled: locked })
+	return (
+		<li ref={ref} className="order-row" data-dragging={isDragging}>
+			<button type="button" className="grip" ref={handleRef} aria-label={l.drag + " · " + name} disabled={locked}>
+				{!locked && <GripVertical />}
+			</button>
+			{children}
+		</li>
+	)
+}
+
 export function Order(props: Controls) {
 	const { config, view, update } = props
 	const { order, locks } = view.output
-	const { items, start, pager, setPage, size } = usePage(order)
-	const { move, dragProps } = useColumnOrder(props)
+	const move = (from: string, to: string) => {
+		const next = moveColumn(order, locks, from, to)
+		if (next !== order) update({ order: next.join(",") })
+	}
 	const all = fields(config)
 	const free = order.filter((id) => !Object.hasOwn(locks, id))
 	return (
 		<>
 			<p className="order-hint">{l.orderHint}</p>
-			{items.map((id, i) => {
-				const name = all.find((c) => c.id === id)?.header ?? l.rank
-				const index = free.indexOf(id)
-				const locked = index < 0
-				const up = free[index - 1],
-					down = free[index + 1]
-				function shift(to: string) {
-					setPage(Math.floor(order.indexOf(to) / size))
-					move(id, to)
-				}
-				return (
-					<div key={id} className="order-row" {...dragProps(id)}>
-						<span>{start + i + 1}</span>
-						<span>{!locked && <GripVertical />}</span>
-						<strong>{name}</strong>
-						<MoveButton name={name} to={locked ? undefined : up} move={shift} up />
-						<MoveButton name={name} to={locked ? undefined : down} move={shift} />
-						<button
-							type="button"
-							aria-pressed={locked}
-							aria-label={(locked ? l.unlock : l.lock) + " · " + name}
-							onClick={() => {
-								const next = { ...locks }
-								if (locked) delete next[id]
-								else next[id] = start + i
-								update({ order: order.join(","), locks: next })
-							}}
-						>
-							{locked ? <LockKeyhole /> : <LockKeyholeOpen />}
-						</button>
-					</div>
-				)
-			})}
-			{pager}
+			<Sortable from="whole" move={(from, to) => move(order[from]!, order[to]!)}>
+				<ol className="panel-list">
+					{order.map((id, i) => {
+						const name = all.find((c) => c.id === id)?.header ?? l.rank
+						const index = free.indexOf(id)
+						const locked = index < 0
+						const up = free[index - 1],
+							down = free[index + 1]
+						return (
+							<OrderRow key={id} id={id} index={i} name={name} locked={locked}>
+								<span>{i + 1}</span>
+								<strong>{name}</strong>
+								<MoveButton name={name} to={locked ? undefined : up} move={(to) => move(id, to)} up />
+								<MoveButton name={name} to={locked ? undefined : down} move={(to) => move(id, to)} />
+								<button
+									type="button"
+									aria-pressed={locked}
+									aria-label={(locked ? l.unlock : l.lock) + " · " + name}
+									onClick={() => {
+										const next = { ...locks }
+										if (locked) delete next[id]
+										else next[id] = i
+										update({ order: order.join(","), locks: next })
+									}}
+								>
+									{locked ? <LockKeyhole /> : <LockKeyholeOpen />}
+								</button>
+							</OrderRow>
+						)
+					})}
+				</ol>
+			</Sortable>
 		</>
 	)
 }

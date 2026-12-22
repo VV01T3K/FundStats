@@ -7,7 +7,6 @@ import { family, risk, riskLabel } from "../filters.ts"
 import { labels as l } from "../labels.ts"
 import { selected, type ResolvedView, type TableSearch } from "../search.ts"
 import type { TableConfig } from "../tables/types.ts"
-import { usePage } from "./Order.tsx"
 
 export interface Controls {
 	config: TableConfig
@@ -34,6 +33,7 @@ export function Popup({
 				<Popover.Content
 					onCloseAutoFocus={onCloseAutoFocus}
 					className="studio-pop"
+					align="start"
 					sideOffset={6}
 					collisionPadding={10}
 					aria-label={label}
@@ -123,7 +123,6 @@ export function FacetList({ facet, view, rows, update }: Controls & { facet: "ri
 		facet === "risk" ? order.indexOf(a) - order.indexOf(b) : label(a).localeCompare(label(b), "pl"),
 	)
 	const matches = options.filter((key) => label(key).toLowerCase().includes(query.toLowerCase().trim()))
-	const { items, pager, setPage } = usePage(matches)
 	function toggle(key: string) {
 		const next = chosen.includes(key) ? chosen.filter((v) => v !== key) : [...chosen, key]
 		update({ [facet]: next.length ? next : undefined })
@@ -136,24 +135,22 @@ export function FacetList({ facet, view, rows, update }: Controls & { facet: "ri
 					aria-label={l.find}
 					placeholder={l.find}
 					value={query}
-					onChange={(e) => {
-						setQuery(e.target.value)
-						setPage(0)
-					}}
+					onChange={(e) => setQuery(e.target.value)}
 				/>
 			) : null}
 			<button type="button" aria-pressed={!chosen.length} onClick={() => update({ [facet]: undefined })}>
 				{l.all}
 				<small>{rows.length}</small>
 			</button>
-			{items.map((key) => (
-				<label key={key}>
-					<input type="checkbox" checked={chosen.includes(key)} onChange={() => toggle(key)} />
-					{label(key)}
-					<small>{counts.get(key) ?? 0}</small>
-				</label>
-			))}
-			{pager}
+			<div className="panel-list">
+				{matches.map((key) => (
+					<label key={key}>
+						<input type="checkbox" checked={chosen.includes(key)} onChange={() => toggle(key)} />
+						{label(key)}
+						<small>{counts.get(key) ?? 0}</small>
+					</label>
+				))}
+			</div>
 			{!matches.length && <p>{l.noMatches}</p>}
 		</div>
 	)

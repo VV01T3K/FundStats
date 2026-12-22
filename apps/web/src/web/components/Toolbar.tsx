@@ -8,12 +8,13 @@ import { searchQuery } from "../api.ts"
 import { labels as l } from "../labels.ts"
 import { useMode } from "../mode.ts"
 import { setPref } from "../prefs.ts"
-import { isFilter, isRank, selected, type TableSearch } from "../search.ts"
-import type { shortlist } from "../shortlist.ts"
+import type { Stage } from "../rules.ts"
+import { selected, type TableSearch } from "../search.ts"
 import { sourceParams } from "../sources.ts"
-import { ActiveFilters, clearColumnFilters } from "./ActiveFilters.tsx"
+import { ActiveFilters } from "./ActiveFilters.tsx"
 import { Choice, type Controls, Segments } from "./Controls.tsx"
-import { Shortlist, Slider } from "./Shortlist.tsx"
+import { Rules } from "./Rules.tsx"
+import { Threshold } from "./Threshold.tsx"
 import { Tip } from "./Tip.tsx"
 
 function SearchField({ view, update, config }: Controls) {
@@ -96,27 +97,22 @@ export function Toolbar({
 	changePeriod,
 	preview,
 	stages,
-	total,
-	filteredCount,
 	...props
 }: Controls & {
 	changePeriod: (id: string) => void
 	preview: (patch?: TableSearch) => void
-	total: number
-	filteredCount: number
-	stages: ReturnType<typeof shortlist>["stages"]
+	stages: Stage[]
 }) {
-	const { config, view, rows, update } = props
+	const { config, view, update } = props
 	const { filter } = view.transforms
 	const { changeMode } = useMode()
 	const categories = selected(filter.category)
 	const stage = stages[0]
-	const blocked = stages.find((s) => !s.count && (isRank(s.step.kind) || isFilter(s.step.kind)))
+	const [unlocked, unlock] = useState(false)
 	const highlight = (threshold: number): TableSearch => ({
 		threshold,
 		only: threshold ? view.transforms.only || undefined : undefined,
 	})
-	const clearFilters = () => update({ ...clearColumnFilters, category: undefined, q: undefined })
 	return (
 		<>
 			<div className="bar">
@@ -132,7 +128,7 @@ export function Toolbar({
 			</div>
 			<ActiveFilters {...props} />
 			{view.pro ? (
-				<Shortlist stages={stages} preview={preview} {...props} />
+				<Rules stages={stages} preview={preview} {...props} />
 			) : (
 				stage && (
 					<>
@@ -151,22 +147,22 @@ export function Toolbar({
 								/>
 							</div>
 							<div className="movement">
-								<div className="reading">
-									<strong>
-										<Highlighter />
-										{l.moves}
-									</strong>
-									<b>{stage.step.value ? "±" + stage.step.value + "%" : l.off}</b>
-									<small>
-										{stage.count} {l.of} {stage.before} {l.marked}
-									</small>
-								</div>
-								<Slider
-									simple
+								<Threshold
+									bins={false}
 									stage={stage}
 									stops={config.stops}
-									change={(n) => update(highlight(n))}
+									label={
+										<strong>
+											<Highlighter />
+											{l.moves}
+										</strong>
+									}
+									name={l.moves}
+									note={`${stage.count} ${l.of} ${stage.before} ${l.marked}`}
 									revision={JSON.stringify(view.transforms.steps)}
+									unlocked={unlocked}
+									unlock={unlock}
+									change={(n) => update(highlight(n))}
 									preview={(n) => preview(n === undefined ? undefined : highlight(n))}
 								/>
 							</div>
@@ -183,38 +179,6 @@ export function Toolbar({
 						</div>
 					</>
 				)
-			)}
-			{!total && (
-				<div className="empty-results" role="status">
-					{!rows.length ? (
-						l.awaiting
-					) : !filteredCount ? (
-						<>
-							{l.empty}
-							<button type="button" className="link" onClick={clearFilters}>
-								{l.clear}
-							</button>
-						</>
-					) : blocked ? (
-						<>
-							{l.noHits} · {blocked.column.header}
-							<button
-								type="button"
-								className="link"
-								onClick={() => update({ steps: view.transforms.steps.filter((_, i) => stages[i] !== blocked) })}
-							>
-								{l.dropStep} {stages.indexOf(blocked) + 1}
-							</button>
-						</>
-					) : (
-						<>
-							{l.noHighlights}
-							<button type="button" className="link" onClick={() => update({ only: undefined })}>
-								{l.showUnmarked}
-							</button>
-						</>
-					)}
-				</div>
 			)}
 		</>
 	)

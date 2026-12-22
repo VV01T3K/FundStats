@@ -5,12 +5,11 @@ import { roundedChange } from "./format.ts"
 import { isCount, type ResolvedView } from "./search.ts"
 import { isSigned, type TableConfig } from "./tables/types.ts"
 
-export function shortlist(config: TableConfig, view: ResolvedView, input: SnapshotRow[]) {
+export function applyRules(config: TableConfig, view: ResolvedView, input: SnapshotRow[]) {
 	const marks = new Map<SnapshotRow, Map<string, number | true>>()
 	let rows = input
 	let outside: SnapshotRow[] = []
 	let boundary = -1
-	const occurrences = new Map<string, number>()
 	const stages = view.transforms.steps.map((step, index) => {
 		const column = config.columns.find((c) => c.id === step.column)!
 		const signed = isSigned(column)
@@ -47,11 +46,7 @@ export function shortlist(config: TableConfig, view: ResolvedView, input: Snapsh
 				count++
 			}
 		}
-		const key = step.column + "-" + step.kind
-		const occurrence = occurrences.get(key) ?? 0
-		occurrences.set(key, occurrence + 1)
 		return {
-			id: key + "-" + occurrence,
 			step,
 			column,
 			before,
@@ -69,7 +64,9 @@ export function shortlist(config: TableConfig, view: ResolvedView, input: Snapsh
 	}
 }
 
-export function histogram(stage: ReturnType<typeof shortlist>["stages"][number], stops: number[]) {
+export type Stage = ReturnType<typeof applyRules>["stages"][number]
+
+export function histogram(stage: Stage, stops: readonly number[]) {
 	const { step, values } = stage
 	const count = (stops.length - 1) * 5
 	const bins = Array.from({ length: count }, (_, bin) => ({ bin, total: 0, matched: 0 }))

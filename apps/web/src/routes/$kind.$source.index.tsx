@@ -2,15 +2,15 @@ import { SOURCES } from "@fundstats/shared/sources"
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { Link2 } from "lucide-react"
-import { useRef, useState } from "react"
+import { useState } from "react"
 
 import { distribution, valuationCutoff, summary } from "#/web/analysis.ts"
 import { latestQuery } from "#/web/api.ts"
 import { Choice } from "#/web/components/Controls.tsx"
 import { DataTable } from "#/web/components/DataTable.tsx"
 import { Distribution } from "#/web/components/Distribution.tsx"
+import { EmptyResults } from "#/web/components/EmptyResults.tsx"
 import { ExportMenu } from "#/web/components/ExportMenu.tsx"
-import { Settings } from "#/web/components/Settings.tsx"
 import { SourceStatusBar } from "#/web/components/SourceStatusBar.tsx"
 import { TableJumps } from "#/web/components/TableJumps.tsx"
 import { Toolbar } from "#/web/components/Toolbar.tsx"
@@ -41,7 +41,9 @@ function SourceTablePage() {
 	const preview = (patch?: TableSearch) => setDraft(patch && { saved, patch })
 	const shown = draft?.saved === saved ? resolveView(config, { ...search, ...draft.patch }) : view
 	const results = useResults(config, shown, data.rows)
-	const period = results.numeric.find((c) => c.id === view.period)!
+	// The summary may be about a period whose column is hidden.
+	const periods = config.columns.filter((c) => c.format === "percent")
+	const period = periods.find((c) => c.id === view.period)!
 	const { values } = distribution(results.sorted, period)
 	const totals = summary(values)
 	const changePeriod = (id: string) => update(periodChange(view, id))
@@ -61,8 +63,9 @@ function SourceTablePage() {
 			period: view.period,
 		})
 	const controls = { config, view, update, rows: data.rows }
-	const settings = { ...controls, reset: () => change({ mode }) }
-	const actions = useRef<HTMLDivElement>(null)
+	const empty = !results.sorted.length && (
+		<EmptyResults {...controls} stages={results.stages} filteredCount={results.filteredCount} />
+	)
 	return (
 		<section className="studio" data-pro={view.pro}>
 			<div className="heading">
@@ -70,9 +73,9 @@ function SourceTablePage() {
 					<h1>
 						{info.name} {config.categories ? l.funds : l.coins}
 					</h1>
-					<SourceStatusBar status={data.source} rows={data.rows} />
+					<SourceStatusBar status={data.source} />
 				</div>
-				<div className="actions" ref={actions}>
+				<div className="actions">
 					<ExportMenu
 						view={view}
 						search={search}
@@ -80,7 +83,6 @@ function SourceTablePage() {
 						restore={restore}
 						getCsv={() => csv(config, results.numeric, results.sorted)}
 					/>
-					<Settings key={source} {...settings} />
 				</div>
 			</div>
 			{shared && (
@@ -107,26 +109,10 @@ function SourceTablePage() {
 			<div className="work">
 				<div className="sheet">
 					<div className="toolbar">
-						<Toolbar
-							filteredCount={results.filteredCount}
-							stages={results.stages}
-							{...controls}
-							changePeriod={changePeriod}
-							preview={preview}
-							total={results.sorted.length}
-						/>
+						<Toolbar key={source} stages={results.stages} {...controls} changePeriod={changePeriod} preview={preview} />
 						<div className="summary">
-							<span role="status">
-								{results.sorted.length < data.rows.length && results.sorted.length + " " + l.of + " "}
-								{data.rows.length} {config.categories ? l.funds : l.coins}
-							</span>
 							{view.pro ? (
-								<Choice
-									label={l.summarize}
-									items={results.numeric.filter((c) => c.format === "percent")}
-									value={view.period}
-									change={changePeriod}
-								/>
+								<Choice label={l.summarize} items={periods} value={view.period} change={changePeriod} />
 							) : (
 								totals && <span>{period.header}</span>
 							)}
@@ -145,6 +131,10 @@ function SourceTablePage() {
 									)}
 								</>
 							)}
+							<span role="status">
+								{results.sorted.length < data.rows.length && results.sorted.length + " " + l.of + " "}
+								{data.rows.length} {config.categories ? l.funds : l.coins}
+							</span>
 							{view.transforms.steps.some(canHighlight) && (
 								<label className="only">
 									<input
@@ -158,18 +148,22 @@ function SourceTablePage() {
 						</div>
 					</div>
 					{results.sorted.length > 0 && view.output.chart && <Distribution values={values} period={period.header} />}
-					{data.rows.length > 0 && (
+					{data.rows.length > 0 ? (
 						<DataTable
 							key={source + mode}
 							cutoff={valuationCutoff(data.rows)}
 							{...controls}
 							results={results}
 							onSortChange={sortBy}
+							reset={() => change({ mode })}
+							empty={empty}
 						/>
+					) : (
+						empty
 					)}
 				</div>
 			</div>
-			<TableJumps key={source} {...settings} actions={actions} />
+			<TableJumps key={source} />
 		</section>
 	)
 }

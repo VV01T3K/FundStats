@@ -61,6 +61,7 @@ function Range({
 						))}
 					</div>
 					<Slider.Root
+						className="slider"
 						min={min}
 						max={max}
 						step={step}
@@ -68,11 +69,11 @@ function Range({
 						onValueChange={(values) => preview(picked(values))}
 						onValueCommit={(values) => change(picked(values))}
 					>
-						<Slider.Track>
-							<Slider.Range />
+						<Slider.Track className="slider-track">
+							<Slider.Range className="slider-range" />
 						</Slider.Track>
-						<Slider.Thumb aria-label={l.minimum} />
-						<Slider.Thumb aria-label={l.maximum} />
+						<Slider.Thumb className="slider-thumb" aria-label={l.minimum} />
+						<Slider.Thumb className="slider-thumb" aria-label={l.maximum} />
 					</Slider.Root>
 				</>
 			)}
@@ -148,7 +149,7 @@ function Editor({ column: c, ...props }: Props) {
 					const Icon = dir === "asc" ? ArrowUpNarrowWide : ArrowDownWideNarrow
 					const pressed = sort.id === id && sort.desc === (dir === "desc")
 					return (
-						<Popover.Close
+						<button
 							key={dir}
 							type="button"
 							aria-pressed={pressed}
@@ -157,7 +158,7 @@ function Editor({ column: c, ...props }: Props) {
 							<Icon />
 							<span>{names[dir]}</span>
 							{pressed && <Check />}
-						</Popover.Close>
+						</button>
 					)
 				})}
 			</div>

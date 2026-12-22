@@ -20,8 +20,8 @@ import { filterRows } from "#/web/filters.ts"
 import { formatCap, formatPercent, isHighlighted, metricFormat } from "#/web/format.ts"
 import { chartSeries, toPoints, coveredRanges, pickRange, rangeWindow, clip } from "#/web/history.ts"
 import { moveColumn } from "#/web/order.ts"
+import { applyRules, histogram } from "#/web/rules.ts"
 import { periodChange, resolveView, type TableSearch, validateTableSearch } from "#/web/search.ts"
-import { shortlist, histogram } from "#/web/shortlist.ts"
 import { TABLES } from "#/web/tables/index.ts"
 import { readTabs, writeTabs } from "#/web/tabs.ts"
 
@@ -214,9 +214,28 @@ describe("table view search params", () => {
 		const expanded = resolveView(TABLES.mbank, { ...config, columns: config.columns + ",6m", order: moved.join(",") })
 		assert.deepStrictEqual(expanded.output.order, ["mom", "3m", "6m", "1m", "1y", "risk"])
 	})
-	it("preserves locked positions when the active period changes", () => {
-		const { order } = resolveView(TABLES.mbank, { period: "6m", locks: { "1m": 0 } }).output
-		assert.deepStrictEqual(order, ["1m", "6m", "1y"])
+	it("locks a position without keeping the column on screen", () => {
+		const locks = { "1m": 0 }
+		const hidden = resolveView(TABLES.mbank, { period: "6m", locks }).output
+		assert.deepStrictEqual(hidden.order, ["6m", "1y"])
+		const shown = resolveView(TABLES.mbank, { period: "6m", columns: "1y,1m", locks }).output
+		assert.deepStrictEqual(shown.order, ["1m", "6m", "1y"])
+	})
+	it("keeps only the columns that the period or a rule needs", () => {
+		const simple = resolveView(TABLES.mbank, { period: "3y", columns: "1y" }).output
+		assert.deepStrictEqual(simple.order, ["3y", "1y"])
+		const steps = [{ kind: "min", column: "1y", value: 10 }] as const
+		const pro = resolveView(TABLES.mbank, { mode: "pro", period: "1m", columns: "risk", steps: [...steps] })
+		assert.sameMembers(pro.output.order, ["1y", "risk"])
+		assert.strictEqual(pro.transforms.sort.id, "1y")
+		const none = resolveView(TABLES.mbank, { mode: "pro", period: "1m", columns: "family", steps: [] })
+		assert.sameMembers(none.output.order, ["1m", "family"])
+	})
+	it("numbers rows by their place in the list unless told otherwise", () => {
+		assert.strictEqual(resolveView(TABLES.mbank, {}).output.numbers, "list")
+		const search = validateTableSearch({ numbers: "overall" })
+		assert.strictEqual(resolveView(TABLES.mbank, search).output.numbers, "overall")
+		assert.isUndefined(validateTableSearch({ numbers: "all" }).numbers)
 	})
 	it("imports usable settings from an older export and reports retired columns", () => {
 		const file: Configuration = {
@@ -292,6 +311,13 @@ describe("table view search params", () => {
 		assert.isUndefined(readConfiguration({ ...file, views: {} }))
 		assert.isUndefined(readConfiguration({ ...file, version: 2 }))
 	})
+	it("keeps any exact threshold and lets Pro hide the summary period", () => {
+		assert.strictEqual(validateTableSearch({ threshold: 10001 }).threshold, 10001)
+		assert.isUndefined(validateTableSearch({ threshold: "Infinity" }).threshold)
+		const view = resolveView(TABLES.mbank, { mode: "pro", period: "1m", columns: "1y,risk", steps: [] })
+		assert.strictEqual(view.period, "1m")
+		assert.notInclude(view.output.columns, "1m")
+	})
 	it("falls back to the source defaults for missing or invalid values", () => {
 		const view = resolveView(TABLES.mbank, validateTableSearch({ sort: "nope", category: "x", threshold: "abc" }))
 		assert.strictEqual(view.period, "1m")
@@ -300,7 +326,7 @@ describe("table view search params", () => {
 		assert.strictEqual(view.transforms.steps[0]?.value, 5)
 	})
 
-	it("starts with a period highlight and offers an ordered shortlist for every source", () => {
+	it("starts with a period highlight and offers ordered rules for every source", () => {
 		for (const config of Object.values(TABLES)) {
 			const simple = resolveView(config, {})
 			const pro = resolveView(config, validateTableSearch({ mode: "pro" }))
@@ -458,7 +484,7 @@ describe("source filters", () => {
 		const top = { kind: "first", column: "period", value: 2 } as const
 		const mark = { kind: "above", column: "period", value: 3 } as const
 		const run = (steps: Array<typeof min | typeof top | typeof mark>) =>
-			shortlist(TABLES.mbank, resolveView(TABLES.mbank, { mode: "pro", steps }), sample)
+			applyRules(TABLES.mbank, resolveView(TABLES.mbank, { mode: "pro", steps }), sample)
 		const result = run([min, top, mark])
 		assert.deepStrictEqual(
 			result.stages.map((s) => [s.before, s.count]),
@@ -478,7 +504,7 @@ describe("source filters", () => {
 		const steps = [{ kind: "last", column: "period", value: 1 }] as const
 		const view = resolveView(TABLES.mbank, { mode: "pro", steps: [...steps] })
 		const tied = { ...sample[5]!, instrumentId: 25 }
-		const result = shortlist(TABLES.mbank, view, [fund, tied, ...sample])
+		const result = applyRules(TABLES.mbank, view, [fund, tied, ...sample])
 		assert.isFalse(view.transforms.sort.desc)
 		assert.deepStrictEqual(result.rows, [sample[5]!])
 		assert.deepStrictEqual(result.outside, [tied, sample[4]!])
@@ -493,7 +519,7 @@ describe("source filters", () => {
 				{ kind: "bottom", column: "period", value: 1 },
 			],
 		})
-		const result = shortlist(TABLES.mbank, view, sample)
+		const result = applyRules(TABLES.mbank, view, sample)
 		assert.deepStrictEqual(result.rows, [sample[0]!, sample[3]!])
 		assert.deepStrictEqual(result.outside, [])
 		assert.deepStrictEqual(
@@ -510,7 +536,7 @@ describe("source filters", () => {
 			],
 		})
 		const rows = [4.999, 5.25, 5.25].map((change_1m) => ({ ...fund, metrics: { change_1m } }))
-		const result = shortlist(TABLES.mbank, view, rows)
+		const result = applyRules(TABLES.mbank, view, rows)
 		for (const stage of result.stages) {
 			const bins = histogram(stage, [0, 1, 5, 10])
 			assert.strictEqual(
