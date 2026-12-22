@@ -22,7 +22,7 @@ const normalize = (text: string) => text.toLowerCase().normalize("NFD").replace(
 export function filterRows(
 	rows: ReadonlyArray<SnapshotRow>,
 	category: Selection | null,
-	search: Pick<TableSearch, "q" | "floor" | "risk" | "family" | "date" | "symbol" | "ranges">,
+	search: Pick<TableSearch, "q" | "risk" | "family" | "date" | "ranges">,
 	columns: readonly NumericColumn[] = [],
 ) {
 	const terms = normalize(search.q?.trim() ?? "").split(/\s+/)
@@ -32,12 +32,10 @@ export function filterRows(
 	const ranges = columns.filter((c) => search.ranges?.[c.id])
 	return rows.filter((row) => {
 		if (search.date && row.asOf !== search.date) return false
-		if (search.symbol && !normalize(row.symbol ?? "").includes(normalize(search.symbol))) return false
 		if (!ranges.every((c) => inRange(c, row, search.ranges![c.id]!))) return false
 		if (categories.length && !categories.includes(row.category ?? "")) return false
 		if (risks.length && !risks.includes(risk(row) ?? "")) return false
 		if (families.length && !families.includes(family(row) ?? "")) return false
-		if (!category && search.floor && (marketCap(row) ?? 0) < search.floor) return false
 		const haystack = normalize([row.name, row.symbol, family(row)].join(" "))
 		return terms.every((term) => haystack.includes(term))
 	})

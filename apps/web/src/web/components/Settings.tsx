@@ -7,7 +7,7 @@ import { useMode } from "../mode.ts"
 import { setPref } from "../prefs.ts"
 import { fields } from "../tables/types.ts"
 import { Columns } from "./Columns.tsx"
-import { type Controls, Choice, FacetPicker, Segments } from "./Controls.tsx"
+import { type Controls, Choice, Segments } from "./Controls.tsx"
 import { Order } from "./Order.tsx"
 import { Tip } from "./Tip.tsx"
 
@@ -96,9 +96,6 @@ export function Settings({
 								items={[{ id: "", header: l.off }, ...options]}
 								change={(rank) => update({ rank: rank || undefined })}
 							/>
-							{config.categories && !view.output.columns.includes("family") && (
-								<FacetPicker {...props} facet="family" />
-							)}
 						</div>
 					)}
 					<div className="between panel-footer">

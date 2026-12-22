@@ -6,43 +6,42 @@ import { labels as l } from "../labels.ts"
 import { selected, type TableSearch } from "../search.ts"
 import type { Controls } from "./Controls.tsx"
 
+/** Filters set from a column. The category tabs and the search box show their own state. */
 export function activeFilters({ view, config }: Controls) {
 	const filter = view.transforms.filter
 	const items: { id: string; name: string; value: string; clear: TableSearch }[] = []
-	for (const id of ["risk", "family", "category"] as const) {
+	for (const id of ["risk", "family"] as const) {
 		const values = selected(filter[id])
-		for (const key of values) {
-			const value =
-				id === "category"
-					? (config.categories?.find((c) => c.value === key)?.label ?? key)
-					: id === "risk"
-						? riskLabel(key)
-						: key
-			items.push({ id, name: l[id], value, clear: { [id]: values.filter((v) => v !== key) } })
-		}
+		for (const key of values)
+			items.push({
+				id,
+				name: l[id],
+				value: id === "risk" ? riskLabel(key) : key,
+				clear: { [id]: values.filter((v) => v !== key) },
+			})
 	}
-	if (filter.q)
-		items.push({ id: "name", name: config.categories ? l.fund : l.coin, value: filter.q, clear: { q: undefined } })
 	if (filter.date) items.push({ id: "asOf", name: l.date, value: filter.date, clear: { date: undefined } })
-	if (filter.symbol) items.push({ id: "ticker", name: l.symbol, value: filter.symbol, clear: { symbol: undefined } })
-	if (filter.floor)
-		items.push({ id: "cap", name: l.cap, value: "≥ " + formatCap(filter.floor), clear: { floor: undefined } })
 	for (const [id, { min, max }] of Object.entries(filter.ranges ?? {})) {
 		const c = config.columns.find((field) => field.id === id)
 		const unit = c?.format === "percent" || id === "rank" ? "%" : ""
-		const value = min === undefined ? "≤ " + max : max === undefined ? "≥ " + min : min + " – " + max
+		const show = (n: number) => (c?.format === "cap" ? formatCap(n) : n + unit)
+		const value =
+			min === undefined ? "≤ " + show(max!) : max === undefined ? "≥ " + show(min) : show(min) + " – " + show(max)
 		const ranges = { ...filter.ranges }
 		delete ranges[id]
-		items.push({ id, name: c?.header ?? l.rank, value: value + unit, clear: { ranges } })
+		items.push({ id, name: c?.header ?? l.rank, value, clear: { ranges } })
 	}
 	return items
 }
 
-export function ActiveFilters({
-	total,
-	clearFilters,
-	...props
-}: Controls & { total: number; clearFilters: () => void }) {
+export const clearColumnFilters: TableSearch = {
+	risk: undefined,
+	family: undefined,
+	date: undefined,
+	ranges: undefined,
+}
+
+export function ActiveFilters(props: Controls) {
 	const items = activeFilters(props)
 	if (!items.length) return null
 	return (
@@ -58,12 +57,9 @@ export function ActiveFilters({
 					<X />
 				</button>
 			))}
-			<span role="status">
-				{total} {l.of} {props.rows.length} {l.results}
-			</span>
 			{items.length > 1 && (
-				<button type="button" className="link" onClick={clearFilters}>
-					{l.clear}
+				<button type="button" className="link" onClick={() => props.update(clearColumnFilters)}>
+					{l.clearColumns}
 				</button>
 			)}
 		</div>

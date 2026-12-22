@@ -6,6 +6,7 @@ import * as Duration from "effect/Duration"
 
 import { isStale } from "#/server/api/handlers.ts"
 import { distribution, evaluate, summary, valuationCutoff } from "#/web/analysis.ts"
+import { activeFilters } from "#/web/components/ActiveFilters.tsx"
 import {
 	readConfiguration,
 	readViews,
@@ -16,7 +17,7 @@ import {
 } from "#/web/configuration.ts"
 import { csv } from "#/web/csv.ts"
 import { filterRows } from "#/web/filters.ts"
-import { formatPercent, isHighlighted, metricFormat } from "#/web/format.ts"
+import { formatCap, formatPercent, isHighlighted, metricFormat } from "#/web/format.ts"
 import { chartSeries, toPoints, coveredRanges, pickRange, rangeWindow, clip } from "#/web/history.ts"
 import { moveColumn } from "#/web/order.ts"
 import { periodChange, resolveView, type TableSearch, validateTableSearch } from "#/web/search.ts"
@@ -569,14 +570,21 @@ describe("source filters", () => {
 		]
 		assert.deepStrictEqual(filterRows(rows, view.transforms.filter.category, view.transforms.filter), [fund])
 	})
-	it("includes the cap floor, but excludes unknown caps and lower values", () => {
-		const coin = { ...fund, category: null, symbol: "BTC", metadata: { marketCap: 1e9 } }
-		const search = validateTableSearch({ q: "btc", floor: "1000000000" })
+	it("lists only the filters set from a column", () => {
+		const search = validateTableSearch({
+			category: "akcyjny",
+			q: "pko",
+			risk: ["wysokie"],
+			ranges: { "1y": { min: 5 } },
+		})
+		const props = { config: TABLES.mbank, view: resolveView(TABLES.mbank, search), rows: [], update: () => {} }
 		assert.deepStrictEqual(
-			filterRows([coin, { ...coin, metadata: {} }, { ...coin, metadata: { marketCap: 1 } }], null, search),
-			[coin],
+			activeFilters(props).map((item) => item.id),
+			["risk", "1y"],
 		)
-		assert.isUndefined(validateTableSearch({ floor: -1 }).floor)
+		const coins = { ...props, config: TABLES.coingecko }
+		coins.view = resolveView(TABLES.coingecko, validateTableSearch({ ranges: { cap: { min: 1e9 } } }))
+		assert.strictEqual(activeFilters(coins)[0]?.value, "≥ " + formatCap(1e9))
 	})
 })
 

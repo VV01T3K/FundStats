@@ -100,6 +100,8 @@ function Range({
 }
 
 type Props = Controls & { column: Field }
+/** The search box covers names and symbols, and the tabs cover categories, so those columns only sort. */
+const filterable = ({ id, format }: Field) => format !== "text" || id === "family" || id === "asOf"
 function sortLabels({ id, format }: Field) {
 	if (id === "asOf") return { asc: l.oldest, desc: l.newest }
 	return format === "text" ? { asc: l.alphabetic, desc: l.reverse } : { asc: l.ascending, desc: l.descending }
@@ -126,7 +128,7 @@ function Editor({ column: c, ...props }: Props) {
 		setBounds(saved ?? {})
 	}
 	const invalid = bounds.min !== undefined && bounds.max !== undefined && bounds.min > bounds.max
-	const key = id === "asOf" ? "date" : id === "ticker" ? "symbol" : "q"
+	const facet = id === "risk" || id === "family" ? id : undefined
 	const active = activeFilters(props).filter((item) => item.id === id)
 	const names = sortLabels(c)
 	function applyRange(next: Bounds) {
@@ -136,7 +138,6 @@ function Editor({ column: c, ...props }: Props) {
 	}
 	function clear() {
 		setBounds({})
-		const facet = id === "category" || id === "family" || id === "risk"
 		update(Object.assign({}, ...active.map((item) => item.clear), facet && { [id]: undefined }))
 	}
 	return (
@@ -160,27 +161,30 @@ function Editor({ column: c, ...props }: Props) {
 					)
 				})}
 			</div>
-			{id === "risk" || id === "category" || id === "family" ? (
-				<FacetList {...props} facet={id} />
+			{facet ? (
+				<FacetList {...props} facet={facet} />
 			) : numeric ? (
 				<Range column={c} rows={rows} bounds={bounds} preview={setBounds} change={applyRange} unit={unit} />
 			) : (
-				<label className="column-text">
-					{id === "asOf" ? l.date : l.find}
-					<input
-						type={id === "asOf" ? "date" : "search"}
-						maxLength={100}
-						value={filter[key] ?? ""}
-						onChange={(e) => update({ [key]: e.target.value || undefined })}
-					/>
-				</label>
+				id === "asOf" && (
+					<label className="column-text">
+						{l.date}
+						<input
+							type="date"
+							value={filter.date ?? ""}
+							onChange={(e) => update({ date: e.target.value || undefined })}
+						/>
+					</label>
+				)
 			)}
 			{invalid && <p role="alert">{l.invalidRange}</p>}
-			<div className="column-footer">
-				<button type="button" className="control" disabled={!active.length && !invalid} onClick={clear}>
-					{l.clearFilter}
-				</button>
-			</div>
+			{filterable(c) && (
+				<div className="column-footer">
+					<button type="button" className="control" disabled={!active.length && !invalid} onClick={clear}>
+						{l.clearFilter}
+					</button>
+				</div>
+			)}
 		</>
 	)
 }
@@ -191,7 +195,7 @@ export function ColumnMenu(props: Props) {
 	const filters = activeFilters(props).filter((item) => item.id === column.id).length
 	const sorted = sort.id === column.id
 	const Direction = sort.desc ? ArrowDown : ArrowUp
-	const label = l.menu + " · " + column.header + (filters ? " · " + l.filtered : "")
+	const label = (filterable(column) ? l.menu : l.sortMenu) + " · " + column.header + (filters ? " · " + l.filtered : "")
 	return (
 		<Popover.Root>
 			<Popover.Trigger asChild>

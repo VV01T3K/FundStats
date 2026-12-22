@@ -20,6 +20,11 @@ and `TableActiveFilters.tsx`. Take the idea, not the exact behaviour.
   - the filter icon is on the right of the arrow (the reverse of ResearchCruiseApp);
   - the button always shows, with a border, like the one in ResearchCruiseApp.
 - Don't show a sort arrow on every column at once. Only the sorted column shows its arrow. Other columns show a quiet idle state.
+- Every filter has one place:
+  - the search box finds names, symbols and fund families;
+  - the category tabs pick the category;
+  - a column's own menu filters everything else.
+- Chips show only the filters set from a column. The search box and the tabs already show their own state.
 - Active filters are visible as removable chips ("Risk: High ×"), not as a "1 filter" count.
 
 ## Column order

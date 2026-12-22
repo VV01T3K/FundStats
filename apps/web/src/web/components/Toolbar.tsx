@@ -11,8 +11,8 @@ import { setPref } from "../prefs.ts"
 import { isFilter, isRank, selected, type TableSearch } from "../search.ts"
 import type { shortlist } from "../shortlist.ts"
 import { sourceParams } from "../sources.ts"
-import { ActiveFilters } from "./ActiveFilters.tsx"
-import { Choice, type Controls, FacetPicker, MarketFloor, Segments } from "./Controls.tsx"
+import { ActiveFilters, clearColumnFilters } from "./ActiveFilters.tsx"
+import { Choice, type Controls, Segments } from "./Controls.tsx"
 import { Shortlist, Slider } from "./Shortlist.tsx"
 import { Tip } from "./Tip.tsx"
 
@@ -116,36 +116,21 @@ export function Toolbar({
 		threshold,
 		only: threshold ? view.transforms.only || undefined : undefined,
 	})
-	const clearFilters = () =>
-		update({
-			category: undefined,
-			risk: undefined,
-			family: undefined,
-			q: undefined,
-			floor: undefined,
-			ranges: undefined,
-			date: undefined,
-			symbol: undefined,
-		})
+	const clearFilters = () => update({ ...clearColumnFilters, category: undefined, q: undefined })
 	return (
 		<>
 			<div className="bar">
 				<SearchField key={view.source} {...props} />
-				{config.categories ? (
-					<>
-						<Segments
-							label={l.category}
-							items={[{ value: "all", label: l.all }, ...config.categories]}
-							active={categories.length ? categories : ["all"]}
-							change={(category) => update({ category: category === "all" ? undefined : [category] })}
-						/>
-						{!view.output.columns.includes("risk") && <FacetPicker {...props} facet="risk" />}
-					</>
-				) : (
-					!view.pro && <MarketFloor {...props} />
+				{config.categories && (
+					<Segments
+						label={l.category}
+						items={[{ value: "all", label: l.all }, ...config.categories]}
+						active={categories.length ? categories : ["all"]}
+						change={(category) => update({ category: category === "all" ? undefined : [category] })}
+					/>
 				)}
 			</div>
-			<ActiveFilters total={total} clearFilters={clearFilters} {...props} />
+			<ActiveFilters {...props} />
 			{view.pro ? (
 				<Shortlist stages={stages} preview={preview} {...props} />
 			) : (

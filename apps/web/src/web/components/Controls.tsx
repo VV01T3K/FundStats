@@ -1,13 +1,11 @@
 import type { SnapshotRow } from "@fundstats/shared/api"
-import { SOURCES } from "@fundstats/shared/sources"
 import { Check, ChevronDown } from "lucide-react"
 import { Popover } from "radix-ui"
 import { type ReactNode, useState } from "react"
 
 import { family, risk, riskLabel } from "../filters.ts"
-import { formatCap } from "../format.ts"
 import { labels as l } from "../labels.ts"
-import { selected, type Facet, type ResolvedView, type TableSearch } from "../search.ts"
+import { selected, type ResolvedView, type TableSearch } from "../search.ts"
 import type { TableConfig } from "../tables/types.ts"
 import { usePage } from "./Order.tsx"
 
@@ -111,39 +109,15 @@ export function Segments({
 	)
 }
 
-export function MarketFloor({ view, update }: Controls) {
-	const floor = view.transforms.filter.floor ?? 0
-	const items = [...new Set([0, 1e8, 1e9, 1e10, 1e11, floor])]
-		.sort((a, b) => a - b)
-		.map((n) => ({ value: String(n), label: n ? formatCap(n) : l.any }))
-	const title = l.marketFloor + " (" + SOURCES[view.source].currency + ")"
-	return (
-		<div className="floor">
-			<small>{title}</small>
-			<Segments
-				label={title}
-				items={items}
-				active={[String(floor)]}
-				change={(id) => update({ floor: Number(id) || undefined })}
-			/>
-		</div>
-	)
-}
-
-export function FacetList({ facet, config, view, rows, update }: Controls & { facet: Facet }) {
+export function FacetList({ facet, view, rows, update }: Controls & { facet: "risk" | "family" }) {
 	const [query, setQuery] = useState("")
 	const chosen = selected(view.transforms.filter[facet])
 	const counts = new Map<string, number>()
 	for (const row of rows) {
-		const key = facet === "risk" ? risk(row) : facet === "family" ? family(row) : row.category
+		const key = facet === "risk" ? risk(row) : family(row)
 		if (key) counts.set(key, (counts.get(key) ?? 0) + 1)
 	}
-	const label = (key: string) =>
-		facet === "category"
-			? (config.categories?.find((c) => c.value === key)?.label ?? key)
-			: facet === "risk"
-				? riskLabel(key)
-				: key
+	const label = (key: string) => (facet === "risk" ? riskLabel(key) : key)
 	const order = Object.keys(l.riskLabels)
 	const options = [...new Set([...counts.keys(), ...chosen])].sort((a, b) =>
 		facet === "risk" ? order.indexOf(a) - order.indexOf(b) : label(a).localeCompare(label(b), "pl"),
@@ -182,24 +156,5 @@ export function FacetList({ facet, config, view, rows, update }: Controls & { fa
 			{pager}
 			{!matches.length && <p>{l.noMatches}</p>}
 		</div>
-	)
-}
-export function FacetPicker(props: Controls & { facet: Facet }) {
-	const choices = selected(props.view.transforms.filter[props.facet])
-	const name = l[props.facet]
-	return (
-		<Popup
-			label={name}
-			trigger={
-				<button type="button" className="control" data-active={choices.length > 0}>
-					{name}
-					{choices.length ? " · " + choices.length : ""}
-					<ChevronDown />
-				</button>
-			}
-		>
-			<strong>{name}</strong>
-			<FacetList {...props} />
-		</Popup>
 	)
 }

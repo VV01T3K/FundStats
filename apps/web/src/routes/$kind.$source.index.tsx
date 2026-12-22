@@ -116,6 +116,10 @@ function SourceTablePage() {
 							total={results.sorted.length}
 						/>
 						<div className="summary">
+							<span role="status">
+								{results.sorted.length < data.rows.length && results.sorted.length + " " + l.of + " "}
+								{data.rows.length} {config.categories ? l.funds : l.coins}
+							</span>
 							{view.pro ? (
 								<Choice
 									label={l.summarize}
