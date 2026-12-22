@@ -211,7 +211,7 @@ Revisit these when the condition changes; last checked 2026-11-18.
   `apps/web/src/server/` edit picked up by `bun run dev` with one pool.
 - **Postgres 18.4**: the image is pinned by tag and digest in `compose.yaml`, `compose.dev.yaml` and
   `packages/db/test/postgres.ts`; refresh all three together.
-- **Effect 4.1.4**: `effect`, `@effect/vitest`, `@effect/platform-bun` and `@effect/sql-pg` share one catalog version
+- **Effect 4.2.1**: `effect`, `@effect/vitest`, `@effect/platform-bun` and `@effect/sql-pg` share one catalog version
   in `package.json`; upgrade them together, then `bun run sync:repos`.
 
 ## Add a source

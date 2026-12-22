@@ -8,10 +8,10 @@
 			"packages/*"
 		],
 		"catalog": {
-			"effect": "4.1.4",
-			"@effect/vitest": "4.1.4",
-			"@effect/platform-bun": "4.1.4",
-			"@effect/sql-pg": "4.1.4",
+			"effect": "4.2.1",
+			"@effect/vitest": "4.2.1",
+			"@effect/platform-bun": "4.2.1",
+			"@effect/sql-pg": "4.2.1",
 			"drizzle-orm": "1.0.0-rc.5",
 			"drizzle-kit": "1.0.0-rc.5",
 			"vitest": "5.0.5",
