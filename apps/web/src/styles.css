@@ -204,7 +204,7 @@ nav a {
 	.inner {
 		fill: color-mix(in oklab, currentColor 86%, var(--background));
 	}
-	.shadow {
+	.cast {
 		fill: color-mix(in oklab, currentColor 30%, black);
 		opacity: 0.6;
 	}

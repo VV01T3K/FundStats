@@ -27,7 +27,7 @@ export function LogoMark() {
 			</defs>
 			<path d={D} fill={`url(#${id}light)`} />
 			<path className="inner" d="M77 240.8V520L200 560H262L296 621.8A273 273 0 0 0 478.5 173.7L400 140L120 120Z" />
-			<g className="shadow" clipPath={`url(#${id}d)`}>
+			<g className="cast" clipPath={`url(#${id}d)`}>
 				<path d={S} transform="translate(14 18)" filter={`url(#${id}blur)`} />
 			</g>
 			<path className="s" d={S} />
