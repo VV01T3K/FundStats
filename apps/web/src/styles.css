@@ -191,8 +191,14 @@ nav a {
 }
 .brand svg {
 	color: var(--primary);
-	height: 30px;
-	width: 30px;
+	height: 34px;
+	width: auto;
+	/* The curve touches the edge of the drawing, where rounding to pixels would cut it. */
+	overflow: visible;
+}
+/* The S steps back towards the page, so the D is read first in any theme. */
+.brand svg path + path {
+	fill: color-mix(in oklab, currentColor 62%, var(--background));
 }
 nav {
 	margin: 54px 0 auto;
@@ -704,8 +710,7 @@ td[data-field] span[data-highlighted] {
 		font-size: 21px;
 	}
 	.brand svg {
-		width: 26px;
-		height: 26px;
+		height: 30px;
 	}
 	nav {
 		flex: 0 0 100%;

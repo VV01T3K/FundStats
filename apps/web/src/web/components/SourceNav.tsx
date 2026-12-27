@@ -10,6 +10,7 @@ import { labels as l } from "../labels.ts"
 import { useMode } from "../mode.ts"
 import { setPref } from "../prefs.ts"
 import { sourceParams } from "../sources.ts"
+import { LogoMark } from "./LogoMark.tsx"
 import { TabPicker } from "./TabPicker.tsx"
 import { ThemeSwitch } from "./ThemeSwitch.tsx"
 
@@ -20,9 +21,7 @@ export function SourceNav() {
 		<header id="top">
 			<div className="top">
 				<Link to="/" className="brand">
-					<svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
-						<path d="M2 5Q2 2 5 2H31L24 10H2zM2 13h20l-7 8H2zM2 24h10l-7 7H2z" />
-					</svg>
+					<LogoMark />
 					FundStats
 				</Link>
 				<nav aria-label={l.sources}>
