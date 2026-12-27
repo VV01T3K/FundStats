@@ -196,10 +196,10 @@ nav a {
 	/* The curve touches the edge of the drawing, where rounding to pixels would cut it. */
 	overflow: visible;
 }
-/* The S is close to the page colour, so the D is read first in any theme. */
 .brand svg path:nth-child(2) {
 	fill: color-mix(in oklab, currentColor 86%, var(--background));
 }
+/* The S is close to the page colour, so the D is read first in any theme. */
 .brand svg path:nth-child(3) {
 	fill: color-mix(in oklab, currentColor 26%, var(--background));
 }
