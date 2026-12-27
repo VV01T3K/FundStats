@@ -195,8 +195,6 @@ nav a {
 	width: auto;
 	/* The curve touches the edge of the drawing, where rounding to pixels would cut it. */
 	overflow: visible;
-}
-.brand svg {
 	stop:first-child {
 		stop-color: color-mix(in oklab, currentColor 78%, white);
 	}
