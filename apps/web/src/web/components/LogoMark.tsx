@@ -1,8 +1,6 @@
-// D and S as one letter, with a dollar sign in it. The S sits inside the D with an
-// even frame around it. Its lines run on past the D in the colour of the D, cut
-// parallel to the middle of the S. Drawn 700 units tall plus 66 for each line. Both
-// colours follow the theme (see .brand svg); favicon.svg uses the same outlines with
-// fixed colours.
+// D and S as one letter, with a dollar sign in it. 700 units tall, plus 66 for each
+// line end, which is cut parallel to the middle of the S. Both colours follow the
+// theme (see .brand svg); favicon.svg uses the same outlines with fixed colours.
 export function LogoMark() {
 	return (
 		<svg viewBox="0 -66 620 832" fill="currentColor" aria-hidden="true">
