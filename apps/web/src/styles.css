@@ -197,7 +197,10 @@ nav a {
 	overflow: visible;
 }
 /* The S is close to the page colour, so the D is read first in any theme. */
-.brand svg path + path {
+.brand svg path:nth-child(2) {
+	fill: color-mix(in oklab, currentColor 86%, var(--background));
+}
+.brand svg path:nth-child(3) {
 	fill: color-mix(in oklab, currentColor 26%, var(--background));
 }
 nav {
