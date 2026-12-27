@@ -191,8 +191,27 @@ nav a {
 }
 .brand svg {
 	color: var(--primary);
-	height: 30px;
-	width: 30px;
+	height: 38px;
+	width: auto;
+	/* The curve touches the edge of the drawing, where rounding to pixels would cut it. */
+	overflow: visible;
+	stop:first-child {
+		stop-color: color-mix(in oklab, currentColor 78%, white);
+	}
+	stop:last-child {
+		stop-color: color-mix(in oklab, currentColor 86%, black);
+	}
+	.inner {
+		fill: color-mix(in oklab, currentColor 86%, var(--background));
+	}
+	.cast {
+		fill: color-mix(in oklab, currentColor 30%, black);
+		opacity: 0.6;
+	}
+	/* Close to the page colour, so the D is read first in any theme. */
+	.s {
+		fill: color-mix(in oklab, currentColor 26%, var(--background));
+	}
 }
 nav {
 	margin: 54px 0 auto;
@@ -704,8 +723,7 @@ td[data-field] span[data-highlighted] {
 		font-size: 21px;
 	}
 	.brand svg {
-		width: 26px;
-		height: 26px;
+		height: 34px;
 	}
 	nav {
 		flex: 0 0 100%;
