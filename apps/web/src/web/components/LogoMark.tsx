@@ -7,7 +7,7 @@ const S =
 
 // D and S as one letter, with a dollar sign in it: the D, a smaller D that fills the
 // openings of the S, the shadow of the S, then the S. 700 units tall, plus 66 for each
-// line end. Colours follow the theme (see .brand svg); favicon.svg is the flat D and S.
+// line end. Colours follow the theme (see .brand svg); favicon.svg has fixed ones.
 export function LogoMark() {
 	const id = useId()
 	return (
