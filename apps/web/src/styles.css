@@ -1714,9 +1714,13 @@ table [data-slot="table-header"] tr {
 	}
 }
 @media (max-width: 360px) {
-	.brand {
-		font-size: 17px;
-		gap: 4px;
+	nav a {
+		min-width: 44px;
+		padding-inline: 2px;
+	}
+	/* Lines the pencil up with the page edge; its button reaches past it. */
+	.edit-tabs {
+		margin-right: -10px;
 	}
 	.mode button {
 		padding: 0 6px;

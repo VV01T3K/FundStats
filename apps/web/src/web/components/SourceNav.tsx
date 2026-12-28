@@ -22,7 +22,7 @@ export function SourceNav() {
 			<div className="top">
 				<Link to="/" className="brand">
 					<LogoMark />
-					FundStats
+					<span className="max-[430px]:sr-only">FundStats</span>
 				</Link>
 				<nav aria-label={l.sources}>
 					{preferred.tabs.map(({ id, visible }) => {
