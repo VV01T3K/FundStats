@@ -469,6 +469,13 @@ table :is(th, td)[data-field="more"] {
 table [data-slot="table-cell"] {
 	height: 73px;
 }
+/* Shaded cells sit closer to these colours, so the text moves away from the shade. */
+[data-scale] .text-gain {
+	color: color-mix(in srgb, var(--gain) 60%, var(--foreground));
+}
+[data-scale] .text-loss {
+	color: color-mix(in srgb, var(--loss) 60%, var(--foreground));
+}
 table tbody tr:has(.instrument) {
 	position: relative;
 }
