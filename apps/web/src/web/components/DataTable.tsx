@@ -293,7 +293,9 @@ export function DataTable({ results, cutoff, onSortChange, reset, empty, ...prop
 											const highlight = results.highlight(c, row)
 											const scale =
 												typeof highlight === "number"
-													? { backgroundColor: `color-mix(in srgb,var(--primary) ${6 + highlight * 24}%,transparent)` }
+													? {
+															backgroundColor: `color-mix(in srgb,var(--primary) calc(var(--shade) * ${0.2 + highlight * 0.8}),transparent)`,
+														}
 													: undefined
 											return (
 												<TableCell

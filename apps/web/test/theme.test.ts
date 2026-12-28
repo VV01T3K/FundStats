@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { wcagContrast } from "culori"
+import { formatHex, interpolate, wcagContrast } from "culori"
 
 import { readConfiguration } from "#/web/configuration.ts"
 import { base, packTheme, palette, presets, readOmarchy, unpackTheme, type Theme } from "#/web/theme.ts"
@@ -23,6 +23,11 @@ describe("custom themes", () => {
 				["--ink-mark", "--marked"],
 			] as const)
 				assert.isAtLeast(wcagContrast(p[text]!, p[surface]!), 4.5, `${text} on ${surface} for ${packTheme(theme)}`)
+			for (const under of ["--background", "--muted"]) {
+				const cell = formatHex(interpolate([p[under]!, p["--primary"]!])(parseInt(p["--shade"]!) / 100))
+				for (const text of ["--shaded-foreground", "--shaded-gain", "--shaded-loss", "--shaded-muted"])
+					assert.isAtLeast(wcagContrast(p[text]!, cell), 4.5, `${text} on the shade for ${packTheme(theme)}`)
+			}
 		}
 	})
 	it("reads an Omarchy palette and keeps its own gains and losses when red and green are other hues", () => {
