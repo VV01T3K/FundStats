@@ -59,6 +59,10 @@
 	--accent: #08384c;
 	--gain: #2fe0a0;
 	--loss: #ff7189;
+	--shade: 30%;
+	--shaded-gain: #2fe0a0;
+	--shaded-loss: #ffa0b1;
+	--shaded-muted: var(--muted-foreground);
 	--bar: var(--background);
 	--destructive: var(--loss);
 	--ring: var(--primary);
@@ -82,6 +86,8 @@
 	--accent: #d0e9f7;
 	--gain: #007452;
 	--loss: #b43449;
+	--shaded-gain: #005d42;
+	--shaded-loss: #902a3a;
 	--bar: var(--muted);
 }
 @layer base {
@@ -470,11 +476,10 @@ table [data-slot="table-cell"] {
 	height: 73px;
 }
 /* Shaded cells sit closer to these colours, so the text moves away from the shade. */
-[data-scale] .text-gain {
-	color: color-mix(in srgb, var(--gain) 60%, var(--foreground));
-}
-[data-scale] .text-loss {
-	color: color-mix(in srgb, var(--loss) 60%, var(--foreground));
+[data-scale] {
+	--gain: var(--shaded-gain);
+	--loss: var(--shaded-loss);
+	--muted-foreground: var(--shaded-muted);
 }
 table tbody tr:has(.instrument) {
 	position: relative;

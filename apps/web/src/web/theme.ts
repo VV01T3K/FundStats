@@ -52,21 +52,35 @@ export function palette({ canvas, ink, accent, gain, loss }: Theme) {
 	}
 	const text = legible(ink)
 	const primary = legible(accent)
+	const secondary = legible(mix(text, canvas, 0.28))
+	const up = legible(gain, [canvas, muted])
+	const down = legible(loss, [canvas, muted])
+	// The strongest cell of a colour scale, at rest and on hover. It gets lighter where
+	// gains and losses would have to lose most of their colour to be read on it.
+	const strongest = (share: number) => [canvas, muted].map((under) => mix(under, primary, share / 100))
+	const readers = [text, mix(up, end, 0.4), mix(down, end, 0.4)]
+	let share = 30
+	while (share > 0 && strongest(share).some((on) => readers.some((color) => contrast(color, on) < readable))) share--
+	const shaded = [canvas, muted, ...strongest(share)]
 	const amber = dark ? "#ffc866" : "#996206"
 	const marked = surface("#ffc866", dark ? 0.25 : 0.35)
 	return {
 		"--background": canvas,
 		"--foreground": text,
 		"--muted": muted,
-		"--muted-foreground": legible(mix(text, canvas, 0.28)),
+		"--muted-foreground": secondary,
 		"--border": mix(canvas, ink, 0.14),
 		"--input": mix(canvas, ink, 0.26),
 		"--primary": primary,
 		"--primary-foreground": canvas,
 		"--accent": tint,
 		// Never shown on the tint, so they keep more of their colour.
-		"--gain": legible(gain, [canvas, muted]),
-		"--loss": legible(loss, [canvas, muted]),
+		"--gain": up,
+		"--loss": down,
+		"--shade": `${share}%`,
+		"--shaded-gain": legible(up, shaded),
+		"--shaded-loss": legible(down, shaded),
+		"--shaded-muted": legible(secondary, shaded),
 		"--marker": legible(amber),
 		"--marked": marked,
 		"--ink-mark": legible(amber, [marked]),
