@@ -296,7 +296,13 @@ export function DataTable({ results, cutoff, onSortChange, reset, empty, ...prop
 													? { backgroundColor: `color-mix(in srgb,var(--primary) ${6 + highlight * 24}%,transparent)` }
 													: undefined
 											return (
-												<TableCell key={c.id} data-place={place} data-field={c.id} style={scale}>
+												<TableCell
+													key={c.id}
+													data-place={place}
+													data-field={c.id}
+													data-scale={scale && true}
+													style={scale}
+												>
 													<span
 														data-highlighted={highlight === true || undefined}
 														className={isSigned(c) ? trendClass(value) : undefined}

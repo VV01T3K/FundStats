@@ -21,8 +21,8 @@ const theme = (canvas: string, ink: string, accent: string, gain: string, loss: 
 
 /** Custom starts from the look in use, so opening it changes nothing by itself. */
 export const base = {
-	light: theme("#ffffff", "#231f33", "#6740bd", "#007452", "#b43449"),
-	dark: theme("#000000", "#f1eefc", "#ad8aff", "#2fe0a0", "#ff7189"),
+	light: theme("#ffffff", "#13242d", "#006589", "#007452", "#b43449"),
+	dark: theme("#000000", "#e9f2f7", "#58d9f8", "#2fe0a0", "#ff7189"),
 }
 
 const isHex = (value: unknown): value is string => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value)
@@ -63,7 +63,6 @@ export function palette({ canvas, ink, accent, gain, loss }: Theme) {
 		"--input": mix(canvas, ink, 0.26),
 		"--primary": primary,
 		"--primary-foreground": canvas,
-		"--rank": primary,
 		"--accent": tint,
 		// Never shown on the tint, so they keep more of their colour.
 		"--gain": legible(gain, [canvas, muted]),

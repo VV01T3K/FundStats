@@ -82,7 +82,6 @@ function RuleCard({ stage, index, steps, config, focus, choose, set, preview, re
 			className="rule"
 			ref={movable ? ref : undefined}
 			data-mark={step.kind !== "range" && !isRank(step.kind)}
-			data-rank={isRank(step.kind)}
 			data-dragging={isDragging}
 		>
 			<div className="step">
