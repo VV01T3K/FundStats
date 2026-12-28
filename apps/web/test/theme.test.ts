@@ -25,7 +25,7 @@ describe("custom themes", () => {
 				assert.isAtLeast(wcagContrast(p[text]!, p[surface]!), 4.5, `${text} on ${surface} for ${packTheme(theme)}`)
 			for (const under of ["--background", "--muted"]) {
 				const cell = formatHex(interpolate([p[under]!, p["--primary"]!])(parseInt(p["--shade"]!) / 100))
-				for (const text of ["--foreground", "--shaded-gain", "--shaded-loss", "--shaded-muted"])
+				for (const text of ["--shaded-foreground", "--shaded-gain", "--shaded-loss", "--shaded-muted"])
 					assert.isAtLeast(wcagContrast(p[text]!, cell), 4.5, `${text} on the shade for ${packTheme(theme)}`)
 			}
 		}

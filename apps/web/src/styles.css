@@ -60,6 +60,7 @@
 	--gain: #2fe0a0;
 	--loss: #ff7189;
 	--shade: 30%;
+	--shaded-foreground: var(--foreground);
 	--shaded-gain: #2fe0a0;
 	--shaded-loss: #ffa0b1;
 	--shaded-muted: var(--muted-foreground);
@@ -477,6 +478,7 @@ table [data-slot="table-cell"] {
 }
 /* Shaded cells sit closer to these colours, so the text moves away from the shade. */
 [data-scale] {
+	color: var(--shaded-foreground);
 	--gain: var(--shaded-gain);
 	--loss: var(--shaded-loss);
 	--muted-foreground: var(--shaded-muted);

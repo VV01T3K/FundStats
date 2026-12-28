@@ -58,7 +58,7 @@ export function palette({ canvas, ink, accent, gain, loss }: Theme) {
 	// The strongest cell of a colour scale, at rest and on hover. It gets lighter where
 	// gains and losses would have to lose most of their colour to be read on it.
 	const strongest = (share: number) => [canvas, muted].map((under) => mix(under, primary, share / 100))
-	const readers = [text, mix(up, end, 0.4), mix(down, end, 0.4)]
+	const readers = [mix(up, end, 0.4), mix(down, end, 0.4)]
 	let share = 30
 	while (share > 0 && strongest(share).some((on) => readers.some((color) => contrast(color, on) < readable))) share--
 	const shaded = [canvas, muted, ...strongest(share)]
@@ -78,6 +78,7 @@ export function palette({ canvas, ink, accent, gain, loss }: Theme) {
 		"--gain": up,
 		"--loss": down,
 		"--shade": `${share}%`,
+		"--shaded-foreground": legible(text, shaded),
 		"--shaded-gain": legible(up, shaded),
 		"--shaded-loss": legible(down, shaded),
 		"--shaded-muted": legible(secondary, shaded),
