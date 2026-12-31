@@ -202,15 +202,13 @@ is answered in-process, without an HTTP round trip.
 
 ## Pending upgrades
 
-Revisit these when the condition changes; last checked 2026-11-18.
+Revisit these when the condition changes; last checked 2026-12-31.
 
-- **picomatch advisory**: CI's `bun audit` ignores GHSA-fc5q-39xc-vjpf (ReDoS; only build tooling reaches picomatch,
-  with this repository's globs). Remove the `--ignore` once a patched picomatch ships and the lockfile has it.
 - **Drizzle 1.0**: on the release after RC, rerun `bun run db:generate` (expect no diff), the migrations on an empty
   database, and the SQL fault tests (`bun run --filter @fundstats/db test`).
 - **Nitro 3.0**: on the release after RC, check the web lifecycle: fail-fast start, `close` on SIGTERM and an
   `apps/web/src/server/` edit picked up by `bun run dev` with one pool.
-- **Postgres 18.4**: the image is pinned by tag and digest in `compose.yaml`, `compose.dev.yaml` and
+- **Postgres 18.7**: the image is pinned by tag and digest in `compose.yaml`, `compose.dev.yaml` and
   `packages/db/test/postgres.ts`; refresh all three together.
 - **Effect 4.2.1**: `effect`, `@effect/vitest`, `@effect/platform-bun` and `@effect/sql-pg` share one catalog version
   in `package.json`; upgrade them together, then `bun run sync:repos`. `@distilled.cloud/core` pins the Effect minor
