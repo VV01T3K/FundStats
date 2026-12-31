@@ -17,7 +17,7 @@ export async function setup(project: TestProject) {
 		return
 	}
 	container = await new PostgreSqlContainer(
-		"postgres:18.4-alpine@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15",
+		"postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5",
 	)
 		.withLabels({ "fundstats.test.pid": String(process.pid) })
 		.withDatabase("fundstats_test")
