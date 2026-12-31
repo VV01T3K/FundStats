@@ -8,7 +8,7 @@ every page and API response from that database, so visitors never trigger upstre
 
 ## Stack
 
-- **Runtime**: Bun 1.4.4 for both apps, the tests and the tooling.
+- **Runtime**: Bun 1.5.0 for both apps, the tests and the tooling.
 - **Web** (`apps/web`): TanStack Start (React 19, Vite 8, Nitro `bun` preset), TanStack Router (typed, validated
   search params), TanStack Query (SSR-prefetched), TanStack Table v9, shadcn/ui on Tailwind 4, and an Effect 4
   `HttpApi` served under `/api`. Read-only.
@@ -50,7 +50,7 @@ whether collection is enabled from the `source_schedules` table, which the colle
 
 ## Run locally
 
-Requires Bun 1.4.4 and Docker.
+Requires Bun 1.5.0 and Docker.
 
 ```sh
 bun install
@@ -64,6 +64,9 @@ bun run dev                                  # web on http://localhost:3000 (POR
 `bun run dev` runs the web dev server and the collector (`bun --watch`, restarted on change) side by side. The
 collector decides when each source is due from its last run in the database, so a restart does not call the
 upstreams again early. To work without calling the upstreams, set `COLLECTOR_ENABLED=false`.
+
+The dev server listens on localhost only. To open it from a phone, run `bun run dev --host` in `apps/web`; a new
+device then has to request access, which you approve from the terminal.
 
 Migrations have one owner: the `migrate` command (`bun run db:migrate`, the `migrate` service in Compose). The web
 app and the collector only check at start that the database has the schema they were built for, and exit with
@@ -204,13 +207,14 @@ is answered in-process, without an HTTP round trip.
 
 Revisit these when the condition changes; last checked 2026-12-31.
 
-- **Drizzle 1.0**: on the release after RC, rerun `bun run db:generate` (expect no diff), the migrations on an empty
-  database, and the SQL fault tests (`bun run --filter @fundstats/db test`).
-- **Nitro 3.0**: on the release after RC, check the web lifecycle: fail-fast start, `close` on SIGTERM and an
-  `apps/web/src/server/` edit picked up by `bun run dev` with one pool.
+- **Drizzle 1.0**: on the release after RC, run `bunx drizzle-kit up` in `packages/db` if the snapshot format changed,
+  then `bun run db:generate` (expect no diff), the migrations on an empty database, and the SQL fault tests
+  (`bun run --filter @fundstats/db test`).
+- **Bun 1.5.0**: pinned by `packageManager` (CI reads it), `@types/bun` and the two images in the `Dockerfile`; change
+  them together.
 - **Postgres 18.7**: the image is pinned by tag and digest in `compose.yaml`, `compose.dev.yaml` and
   `packages/db/test/postgres.ts`; refresh all three together.
-- **Effect 4.2.1**: `effect`, `@effect/vitest`, `@effect/platform-bun` and `@effect/sql-pg` share one catalog version
+- **Effect 4.2.2**: `effect`, `@effect/vitest`, `@effect/platform-bun` and `@effect/sql-pg` share one catalog version
   in `package.json`; upgrade them together, then `bun run sync:repos`. `@distilled.cloud/core` pins the Effect minor
   version it works with, so check its peer dependency first.
 
@@ -223,7 +227,7 @@ Revisit these when the condition changes; last checked 2026-12-31.
 3. Create `apps/collector/src/sources/<id>.ts` with `defineSource({ info, fetch, payload, normalize })`:
    - `fetch`: call the client's operation through `request(id, call)`. You get a timeout per attempt (body
      included) and retries with backoff from that helper. It returns the JSON as received.
-   - `payload`: the operation's `output` schema. The collector stores the JSON first and decodes it after, so a
+   - `payload`: the operation's exported response schema. The collector stores the JSON first and decodes it after, so a
      changed upstream shape fails the run but keeps the response.
    - `normalize`: a pure function from the decoded payload to `NormalizedRow[]`. Use the metric names in
      `packages/shared/src/metrics.ts`; add a new one there if needed.

@@ -3,7 +3,7 @@
 Collects fund and crypto statistics from public upstreams into Postgres and serves them as tables. A Bun workspaces
 monorepo: `apps/web` (TanStack Start pages and the read-only Effect HttpApi), `apps/collector` (the Effect process that
 collects and writes), `packages/db` (Drizzle schema, migrations, Store/RunStore on Effect SQL) and `packages/shared`
-(source catalog, metrics, the API contract). Everything runs on Bun 1.4.4. See README for layout and scripts. Conventions adapted from [t3code](https://github.com/pingdotgg/t3code)'s AGENTS.md.
+(source catalog, metrics, the API contract). Everything runs on Bun 1.5.0. See README for layout and scripts. Conventions adapted from [t3code](https://github.com/pingdotgg/t3code)'s AGENTS.md.
 
 ## Reference source
 

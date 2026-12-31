@@ -53,6 +53,24 @@ const protocol = restProtocol({
 
 const Change = Schema.optional(Schema.NullOr(Schema.Number))
 
+export const GetCoinsMarketsResponse = Schema.Array(
+	Schema.Struct({
+		id: Schema.String,
+		symbol: Schema.String,
+		name: Schema.String,
+		image: Schema.optional(Schema.NullOr(Schema.String)),
+		current_price: Schema.NullOr(Schema.Number),
+		market_cap: Schema.optional(Schema.NullOr(Schema.Number)),
+		market_cap_rank: Schema.NullOr(Schema.Number),
+		last_updated: Schema.optional(Schema.NullOr(Schema.String)),
+		price_change_percentage_24h_in_currency: Change,
+		price_change_percentage_7d_in_currency: Change,
+		price_change_percentage_30d_in_currency: Change,
+		price_change_percentage_200d_in_currency: Change,
+		price_change_percentage_1y_in_currency: Change,
+	}),
+).pipe(RawResponseRoot())
+
 /** Coins with their price, market cap and changes, one page at a time. */
 export const getCoinsMarkets = API.make(() => ({
 	input: Schema.Struct({
@@ -63,23 +81,7 @@ export const getCoinsMarkets = API.make(() => ({
 		/** Periods separated by commas, such as `24h,7d`. */
 		price_change_percentage: Schema.optional(Schema.String.pipe(T.Query())),
 	}).pipe(T.Http({ method: "GET", uri: "/coins/markets", code: 200 })),
-	output: Schema.Array(
-		Schema.Struct({
-			id: Schema.String,
-			symbol: Schema.String,
-			name: Schema.String,
-			image: Schema.optional(Schema.NullOr(Schema.String)),
-			current_price: Schema.NullOr(Schema.Number),
-			market_cap: Schema.optional(Schema.NullOr(Schema.Number)),
-			market_cap_rank: Schema.NullOr(Schema.Number),
-			last_updated: Schema.optional(Schema.NullOr(Schema.String)),
-			price_change_percentage_24h_in_currency: Change,
-			price_change_percentage_7d_in_currency: Change,
-			price_change_percentage_30d_in_currency: Change,
-			price_change_percentage_200d_in_currency: Change,
-			price_change_percentage_1y_in_currency: Change,
-		}),
-	).pipe(RawResponseRoot()),
+	output: GetCoinsMarketsResponse,
 	serviceErrors: API_ERRORS,
 	protocol,
 	retry: Retry,

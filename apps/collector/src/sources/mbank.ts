@@ -9,7 +9,7 @@ const info = SOURCES.mbank
 export const mbank = defineSource({
 	info,
 	fetch: request(info.id, Mbank.getFunds({})),
-	payload: Mbank.getFunds.output,
+	payload: Mbank.GetFundsResponse,
 	normalize: (funds) =>
 		funds.map((fund) => ({
 			externalId: String(fund.id),

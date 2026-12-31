@@ -40,36 +40,38 @@ const protocol = restProtocol({
 /** A missing or null yield means the fund has no data for that period. */
 const Yield = Schema.optional(Schema.NullOr(Schema.Number))
 
+export const GetFundsResponse = Schema.Array(
+	Schema.Struct({
+		id: Schema.Union([Schema.String, Schema.Number]),
+		funId: Schema.optional(Schema.NullOr(Schema.String)),
+		shortName: Schema.String,
+		longName: Schema.optional(Schema.NullOr(Schema.String)),
+		currency: Schema.optional(Schema.NullOr(Schema.String)),
+		category: Schema.Struct({ key: Schema.optional(Schema.String), value: Schema.String }),
+		risk: Schema.optional(
+			Schema.NullOr(Schema.Struct({ name: Schema.optional(Schema.String), scale: Schema.optional(Schema.Number) })),
+		),
+		umbrella: Schema.optional(
+			Schema.NullOr(Schema.Struct({ id: Schema.optional(Schema.String), name: Schema.String })),
+		),
+		/** Valuation date, YYYY-MM-DD. */
+		date: Schema.String,
+		value: Yield,
+		yield1d: Yield,
+		yield1m: Yield,
+		yield3m: Yield,
+		yield6m: Yield,
+		yield12m: Yield,
+		yield3y: Yield,
+		yield5y: Yield,
+		yieldMax: Yield,
+	}),
+).pipe(RawResponseRoot())
+
 /** Every fund on offer. The feed changes once per business day. */
 export const getFunds = API.make(() => ({
 	input: Schema.Struct({}).pipe(T.Http({ method: "GET", uri: "/funds.json", code: 200 })),
-	output: Schema.Array(
-		Schema.Struct({
-			id: Schema.Union([Schema.String, Schema.Number]),
-			funId: Schema.optional(Schema.NullOr(Schema.String)),
-			shortName: Schema.String,
-			longName: Schema.optional(Schema.NullOr(Schema.String)),
-			currency: Schema.optional(Schema.NullOr(Schema.String)),
-			category: Schema.Struct({ key: Schema.optional(Schema.String), value: Schema.String }),
-			risk: Schema.optional(
-				Schema.NullOr(Schema.Struct({ name: Schema.optional(Schema.String), scale: Schema.optional(Schema.Number) })),
-			),
-			umbrella: Schema.optional(
-				Schema.NullOr(Schema.Struct({ id: Schema.optional(Schema.String), name: Schema.String })),
-			),
-			/** Valuation date, YYYY-MM-DD. */
-			date: Schema.String,
-			value: Yield,
-			yield1d: Yield,
-			yield1m: Yield,
-			yield3m: Yield,
-			yield6m: Yield,
-			yield12m: Yield,
-			yield3y: Yield,
-			yield5y: Yield,
-			yieldMax: Yield,
-		}),
-	).pipe(RawResponseRoot()),
+	output: GetFundsResponse,
 	serviceErrors: API_ERRORS,
 	protocol,
 	retry: Retry,
