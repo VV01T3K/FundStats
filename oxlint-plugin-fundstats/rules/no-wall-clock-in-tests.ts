@@ -37,10 +37,7 @@ const memberPath = (node: unknown): Option.Option<ReadonlyArray<string>> => {
 }
 
 const isWallClockCall = (callee: unknown): boolean =>
-	Option.match(memberPath(callee), {
-		onNone: () => false,
-		onSome: (path) => WALL_CLOCK_CALLS.has(path.join(".")),
-	})
+	Option.exists(memberPath(callee), (path) => WALL_CLOCK_CALLS.has(path.join(".")))
 
 const isMockingCall = (callee: unknown): boolean => {
 	const expression = unwrapExpression(callee)

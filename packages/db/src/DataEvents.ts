@@ -12,7 +12,7 @@ import * as Schedule from "effect/Schedule"
 import type * as SqlError from "effect/sql/SqlError"
 import * as Stream from "effect/Stream"
 
-import { clientOptions, type Db } from "./Database.ts"
+import { clientOptions, type Tx } from "./Database.ts"
 import { DbConfig } from "./DbConfig.ts"
 
 /** The Postgres channel a committed collection run is announced on; the payload is the source id. */
@@ -25,7 +25,7 @@ const RECONNECT_DELAY = Duration.seconds(5)
  * Announces that `source` has new data. Postgres delivers it when `tx` commits and drops it on
  * rollback, so listeners never hear about rows they cannot read yet.
  */
-export const announceData = (tx: Db, source: string) => tx.execute(sql`select pg_notify(${DATA_CHANNEL}, ${source})`)
+export const announceData = (tx: Tx, source: string) => tx.execute(sql`select pg_notify(${DATA_CHANNEL}, ${source})`)
 
 /**
  * The sources whose data changed, as the collector commits them: one Postgres LISTEN session for the

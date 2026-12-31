@@ -14,6 +14,9 @@ import { collectionRuns, instruments, rawPayloads, snapshots, sourceSchedules } 
 /** Drizzle's Effect query builder over one Effect SQL client: the pool, or one dedicated session. */
 export type Db = PgDrizzle.EffectPgDatabase
 
+/** The transaction `Db.transaction` hands its callback. */
+export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0]
+
 /** A failed query; Drizzle wraps the driver's SqlError. */
 export type QueryError = EffectDrizzleQueryError
 
