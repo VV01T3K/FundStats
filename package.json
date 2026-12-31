@@ -16,7 +16,7 @@
 			"drizzle-kit": "1.0.0-rc.5",
 			"vitest": "5.0.5",
 			"vite": "8.3.8",
-			"@types/bun": "1.4.4",
+			"@types/bun": "1.5.0",
 			"@tanstack/react-start": "1.169.5",
 			"nitro": "3.0.261103-rc",
 			"@testcontainers/postgresql": "12.2.1"
@@ -55,5 +55,5 @@
 		"typescript": "7.0.2",
 		"vitest": "catalog:"
 	},
-	"packageManager": "bun@1.4.4"
+	"packageManager": "bun@1.5.0"
 }

@@ -8,7 +8,7 @@ every page and API response from that database, so visitors never trigger upstre
 
 ## Stack
 
-- **Runtime**: Bun 1.4.4 for both apps, the tests and the tooling.
+- **Runtime**: Bun 1.5.0 for both apps, the tests and the tooling.
 - **Web** (`apps/web`): TanStack Start (React 19, Vite 8, Nitro `bun` preset), TanStack Router (typed, validated
   search params), TanStack Query (SSR-prefetched), TanStack Table v9, shadcn/ui on Tailwind 4, and an Effect 4
   `HttpApi` served under `/api`. Read-only.
@@ -50,7 +50,7 @@ whether collection is enabled from the `source_schedules` table, which the colle
 
 ## Run locally
 
-Requires Bun 1.4.4 and Docker.
+Requires Bun 1.5.0 and Docker.
 
 ```sh
 bun install

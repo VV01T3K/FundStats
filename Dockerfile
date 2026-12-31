@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
 # Two images from one build: `--target web` and `--target collector`. compose.yaml builds both.
 
-ARG BUN_SLIM=oven/bun:1.4.4-slim@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3e0b5af1db187d9a4
-ARG BUN_DISTROLESS=oven/bun:1.4.4-distroless@sha256:153a951ae40106e125898103e6e990ee0f38e6aee7f561029e26cf9fbed23470
+ARG BUN_SLIM=oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d
+ARG BUN_DISTROLESS=oven/bun:1.5.0-distroless@sha256:68cb4fac8a13b70a8f4921ef471fef7978959debf5b7381210665a873b354df2
 
 # ---- build: one full install, the web app's Nitro bundle and the collector's bundle ----
 FROM ${BUN_SLIM} AS build
