@@ -65,6 +65,9 @@ bun run dev                                  # web on http://localhost:3000 (POR
 collector decides when each source is due from its last run in the database, so a restart does not call the
 upstreams again early. To work without calling the upstreams, set `COLLECTOR_ENABLED=false`.
 
+The dev server listens on localhost only. To open it from a phone, run `bun run dev --host` in `apps/web`; a new
+device then has to request access, which you approve from the terminal.
+
 Migrations have one owner: the `migrate` command (`bun run db:migrate`, the `migrate` service in Compose). The web
 app and the collector only check at start that the database has the schema they were built for, and exit with
 status 1 if it does not. Run `bun run db:migrate` again after pulling a schema change.
