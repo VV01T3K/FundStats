@@ -685,9 +685,6 @@ td[data-field] span[data-highlighted] {
 	table th button {
 		gap: 1px;
 	}
-	.search input {
-		font-size: 16px;
-	}
 }
 @media (max-width: 1000px) {
 	:root {
@@ -2050,9 +2047,6 @@ table tr.outside {
 	.bar .search {
 		flex: 1 1 50%;
 	}
-	.bar .search input {
-		font-size: 14px;
-	}
 	[data-pro="true"] .bar .search {
 		flex-basis: 100%;
 	}
@@ -2580,6 +2574,21 @@ th[data-draggable="true"]:hover,
 @media (max-width: 430px) {
 	.theme-switch {
 		--stop: 29px;
+	}
+}
+/* Safari on iPhone and iPad zooms the page into a text field smaller than 16px. */
+@media (pointer: coarse) {
+	input:not([type="checkbox"], [type="range"], [type="color"]) {
+		font-size: 16px;
+	}
+	.range-values {
+		flex-wrap: wrap;
+	}
+	.range-values label {
+		flex-basis: 156px;
+	}
+	.search kbd {
+		display: none;
 	}
 }
 ::view-transition-old(root),
