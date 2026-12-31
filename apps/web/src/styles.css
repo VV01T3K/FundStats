@@ -2581,6 +2581,15 @@ th[data-draggable="true"]:hover,
 	input:not([type="checkbox"], [type="range"], [type="color"]) {
 		font-size: 16px;
 	}
+	.range-values {
+		flex-wrap: wrap;
+	}
+	.range-values label {
+		flex-basis: 156px;
+	}
+	.search kbd {
+		display: none;
+	}
 }
 ::view-transition-old(root),
 ::view-transition-new(root) {
