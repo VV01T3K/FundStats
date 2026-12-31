@@ -223,7 +223,7 @@ Revisit these when the condition changes; last checked 2026-12-31.
 3. Create `apps/collector/src/sources/<id>.ts` with `defineSource({ info, fetch, payload, normalize })`:
    - `fetch`: call the client's operation through `request(id, call)`. You get a timeout per attempt (body
      included) and retries with backoff from that helper. It returns the JSON as received.
-   - `payload`: the operation's `output` schema. The collector stores the JSON first and decodes it after, so a
+   - `payload`: the operation's exported response schema. The collector stores the JSON first and decodes it after, so a
      changed upstream shape fails the run but keeps the response.
    - `normalize`: a pure function from the decoded payload to `NormalizedRow[]`. Use the metric names in
      `packages/shared/src/metrics.ts`; add a new one there if needed.

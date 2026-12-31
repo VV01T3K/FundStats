@@ -24,7 +24,7 @@ export const coingecko = defineSource({
 			}),
 		).pipe(Effect.provide(CoinGecko.credentials({ apiKey: Option.getOrUndefined(coingeckoApiKey) })))
 	}),
-	payload: CoinGecko.getCoinsMarkets.output,
+	payload: CoinGecko.GetCoinsMarketsResponse,
 	normalize: (coins) =>
 		coins.map((coin) => ({
 			externalId: coin.id,

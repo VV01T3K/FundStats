@@ -36,29 +36,31 @@ const protocol = restProtocol({
 
 const Change = Schema.optional(Schema.NullOr(Schema.Number))
 
+export const GetTickersResponse = Schema.Array(
+	Schema.Struct({
+		id: Schema.String,
+		name: Schema.String,
+		symbol: Schema.String,
+		rank: Schema.Number,
+		last_updated: Schema.optional(Schema.NullOr(Schema.String)),
+		quotes: Schema.Struct({
+			PLN: Schema.Struct({
+				price: Schema.NullOr(Schema.Number),
+				market_cap: Schema.optional(Schema.NullOr(Schema.Number)),
+				percent_change_1h: Change,
+				percent_change_24h: Change,
+				percent_change_7d: Change,
+			}),
+		}),
+	}),
+).pipe(RawResponseRoot())
+
 /** Every active coin, best rank first. `quotes` lists the currencies to quote in; the schema covers PLN. */
 export const getTickers = API.make(() => ({
 	input: Schema.Struct({
 		quotes: Schema.Literal("PLN").pipe(T.Query()),
 	}).pipe(T.Http({ method: "GET", uri: "/tickers", code: 200 })),
-	output: Schema.Array(
-		Schema.Struct({
-			id: Schema.String,
-			name: Schema.String,
-			symbol: Schema.String,
-			rank: Schema.Number,
-			last_updated: Schema.optional(Schema.NullOr(Schema.String)),
-			quotes: Schema.Struct({
-				PLN: Schema.Struct({
-					price: Schema.NullOr(Schema.Number),
-					market_cap: Schema.optional(Schema.NullOr(Schema.Number)),
-					percent_change_1h: Change,
-					percent_change_24h: Change,
-					percent_change_7d: Change,
-				}),
-			}),
-		}),
-	).pipe(RawResponseRoot()),
+	output: GetTickersResponse,
 	serviceErrors: API_ERRORS,
 	protocol,
 	retry: Retry,

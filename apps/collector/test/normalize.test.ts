@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { getListingsLatest, getWebListing } from "@fundstats/clients/CoinMarketCap"
+import { GetListingsLatestResponse, GetWebListingResponse } from "@fundstats/clients/CoinMarketCap"
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 
@@ -92,7 +92,7 @@ describe("coinpaprika normalize", () => {
 describe("coinmarketcap normalize", () => {
 	it.effect("web endpoint: skips unranked sponsored rows and reads the USD quote", () =>
 		Effect.gen(function* () {
-			const body = yield* decode(getWebListing.output, "coinmarketcap-web-listing.json")
+			const body = yield* decode(GetWebListingResponse, "coinmarketcap-web-listing.json")
 			const rows = normalizeCmc({ api: "web", body })
 			assert.strictEqual(rows.length, 4)
 			assert.strictEqual(at(rows, 0).name, "Bitcoin")
@@ -104,7 +104,7 @@ describe("coinmarketcap normalize", () => {
 
 	it.effect("official API: same metric names as the web endpoint", () =>
 		Effect.gen(function* () {
-			const body = yield* decode(getListingsLatest.output, "coinmarketcap-pro-listings.json")
+			const body = yield* decode(GetListingsLatestResponse, "coinmarketcap-pro-listings.json")
 			const rows = normalizeCmc({ api: "pro", body })
 			assert.strictEqual(rows.length, 2)
 			assert.strictEqual(at(rows, 0).externalId, "1")

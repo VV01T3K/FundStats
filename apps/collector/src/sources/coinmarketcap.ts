@@ -15,8 +15,8 @@ const TOP = 100
 
 /** What the collector stores: the response body tagged with the endpoint it came from. */
 export const CmcPayload = Schema.Union([
-	Schema.Struct({ api: Schema.Literal("pro"), body: CoinMarketCap.getListingsLatest.output }),
-	Schema.Struct({ api: Schema.Literal("web"), body: CoinMarketCap.getWebListing.output }),
+	Schema.Struct({ api: Schema.Literal("pro"), body: CoinMarketCap.GetListingsLatestResponse }),
+	Schema.Struct({ api: Schema.Literal("web"), body: CoinMarketCap.GetWebListingResponse }),
 ])
 export type CmcPayload = typeof CmcPayload.Type
 

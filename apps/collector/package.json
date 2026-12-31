@@ -16,7 +16,7 @@
 		"test": "bun --bun vitest run"
 	},
 	"dependencies": {
-		"@distilled.cloud/core": "1.0.0-rc.24",
+		"@distilled.cloud/core": "1.0.0-rc.25",
 		"@effect/platform-bun": "catalog:",
 		"@fundstats/clients": "workspace:*",
 		"@fundstats/db": "workspace:*",

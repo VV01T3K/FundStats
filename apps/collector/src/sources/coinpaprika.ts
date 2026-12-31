@@ -30,7 +30,7 @@ export const coinpaprika = defineSource({
 	info,
 	// It returns ~2000 coins ordered by rank; only the top 100 are kept, also in the stored raw payload.
 	fetch: request(info.id, CoinPaprika.getTickers({ quotes: "PLN" })).pipe(Effect.map(trimTickers)),
-	payload: CoinPaprika.getTickers.output,
+	payload: CoinPaprika.GetTickersResponse,
 	// The free tier's 30d and 1y changes have been placeholders (one value for
 	// every coin), so only 1h, 24h and 7d are stored.
 	normalize: (tickers) =>
